@@ -7,6 +7,7 @@ use App\Models\Formateur;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Str;
 
 class FormateurController extends Controller
 {
@@ -32,11 +33,12 @@ class FormateurController extends Controller
             'specialite' => 'nullable|string|max:255',
         ]);
 
-        // Créer un user formateur
+        $plainPassword = Str::password(16, symbols: false);
+
         $user = User::create([
             'name'     => $request->prenom . ' ' . $request->nom,
             'email'    => $request->email,
-            'password' => Hash::make('password'),
+            'password' => Hash::make($plainPassword),
             'role'     => 'formateur',
         ]);
 
@@ -50,7 +52,11 @@ class FormateurController extends Controller
             'specialite' => $request->specialite,
         ]);
 
-        return redirect()->route('admin.formateurs.index')->with('success', 'Formateur créé avec succès.');
+        return redirect()
+            ->route('admin.formateurs.index')
+            ->with('success', 'Formateur créé avec succès. Communiquez le mot de passe au formateur — il ne sera affiché qu’une fois.')
+            ->with('generated_password', $plainPassword)
+            ->with('generated_password_email', $request->email);
     }
 
     public function edit(Formateur $formateur)

@@ -13,4 +13,9 @@ class Filiere extends Model
     {
         return $this->hasMany(Groupe::class);
     }
+
+    public function modules(): HasMany
+    {
+        return $this->hasMany(Module::class);
+    }
 }

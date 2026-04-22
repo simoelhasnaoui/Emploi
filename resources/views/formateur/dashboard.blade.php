@@ -2,27 +2,38 @@
 @section('title', 'Mon Emploi du Temps')
 @section('content')
 <div class="topbar">
-    <h1 class="page-title"><i class="bi bi-calendar3 me-2 text-primary"></i>Mon Emploi du Temps</h1>
-    <a href="{{ route('admin.seances.export', ['formateur_id' => $formateur->id]) }}" class="btn btn-danger btn-sm">
-        <i class="bi bi-file-earmark-pdf me-1"></i>Export PDF
+    <h1 class="echo-title" data-text="Mon Planning">
+        <span>Mon Planning</span>
+    </h1>
+    <a href="{{ route('admin.seances.export', ['formateur_id' => $formateur->id]) }}" class="btn btn-outline-primary">
+        <i class="bi bi-file-earmark-pdf me-2"></i>Exporter en PDF
     </a>
 </div>
 
-<div class="form-card mb-4 d-flex align-items-center gap-3">
-    <div style="width:50px;height:50px;border-radius:50%;background:#e2e8f0;display:flex;align-items:center;justify-content:center;font-size:1.5rem;color:#64748b;">
+<div class="form-card mb-5 d-flex align-items-center gap-4">
+    <div style="width:64px; height:64px; background: var(--text-color); display:flex; align-items:center; justify-content:center; font-size:2rem; color:#fff;">
         <i class="bi bi-person"></i>
     </div>
     <div>
-        <h5 class="mb-0 fw-600">{{ $formateur->prenom }} {{ $formateur->nom }}</h5>
-        <div class="text-muted" style="font-size:.85rem;">
-            Matricule: <span class="badge bg-secondary">{{ $formateur->matricule }}</span>
-            @if($formateur->specialite) | Spécialité: {{ $formateur->specialite }} @endif
+        <h2 class="mb-1 text-uppercase fw-700" style="font-family: 'Clash Display', sans-serif; font-size: 1.5rem; letter-spacing: -0.02em; color: var(--primary);">{{ $formateur->prenom }} {{ $formateur->nom }}</h2>
+        <div class="d-flex align-items-center gap-3">
+            <span class="badge" style="background: var(--primary); color: #fff; border-radius: 0; font-size: 10px; font-weight: 700; letter-spacing: 1px;">MATRICULE #{{ $formateur->matricule }}</span>
+            @if($formateur->specialite)
+                <span class="text-uppercase fw-700" style="font-size: 10px; opacity: 0.5; letter-spacing: 1px;">Spécialité: {{ $formateur->specialite }}</span>
+            @endif
         </div>
     </div>
 </div>
 
-<div class="table-card p-3">
-    <h6 class="fw-600 mb-3 text-primary"><i class="bi bi-grid me-2"></i>Grille Hebdomadaire</h6>
+<div class="table-card p-4">
+    <div class="mb-4 d-flex align-items-center justify-content-between">
+        <h5 class="text-uppercase m-0" style="letter-spacing: 1px; font-weight: 700;">
+            <i class="bi bi-grid me-2 text-primary"></i>Grille Hebdomadaire
+        </h5>
+        <div class="text-muted text-uppercase fw-700" style="font-size: 10px; letter-spacing: 1px;">
+            {{ now()->translatedFormat('l d F Y') }}
+        </div>
+    </div>
     @include('partials.grille')
 </div>
 @endsection

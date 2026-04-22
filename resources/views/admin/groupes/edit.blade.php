@@ -2,43 +2,64 @@
 @section('title', 'Modifier Groupe')
 @section('content')
 <div class="topbar">
-    <h1 class="page-title"><i class="bi bi-pencil me-2 text-primary"></i>Modifier Groupe — {{ $groupe->code }}</h1>
-    <a href="{{ route('admin.groupes.index') }}" class="btn btn-outline-secondary btn-sm"><i class="bi bi-arrow-left me-1"></i>Retour</a>
+    <h1 class="echo-title" data-text="Modifier">
+        <span>Modifier</span>
+    </h1>
+    <a href="{{ route('admin.groupes.index') }}" class="btn btn-outline-primary">
+        <i class="bi bi-arrow-left me-2"></i>Retour
+    </a>
 </div>
-<div class="row justify-content-center"><div class="col-lg-5">
+
+<div class="row justify-content-center">
+<div class="col-lg-10">
 <div class="form-card">
+    <div class="mb-5 pb-3 border-bottom">
+        <h3 class="text-uppercase" style="font-size: 1.2rem; color: var(--primary); letter-spacing: 1px; font-weight: 700;">Groupe : {{ $groupe->code }}</h3>
+        <p class="text-muted" style="font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase;">Mise à jour des informations de la cohorte</p>
+    </div>
+
     <form method="POST" action="{{ route('admin.groupes.update', $groupe) }}">
         @csrf @method('PUT')
-        <div class="row g-3">
-            <div class="col-12">
-                <label class="form-label">Code du Groupe <span class="text-danger">*</span></label>
-                <input type="text" name="code" class="form-control @error('code') is-invalid @enderror"
-                    value="{{ old('code', $groupe->code) }}" required>
-                @error('code')<div class="invalid-feedback">{{ $message }}</div>@enderror
+        <div class="row g-4">
+            <div class="col-md-12">
+                <div class="field-group">
+                    <label class="form-label">Code du Groupe <span class="text-danger">*</span></label>
+                    <input type="text" name="code" class="form-control @error('code') is-invalid @enderror"
+                        value="{{ old('code', $groupe->code) }}" required>
+                    @error('code')<div class="invalid-feedback" style="font-size: 10px; font-weight: 700;">{{ strtoupper($message) }}</div>@enderror
+                </div>
             </div>
-            <div class="col-12">
-                <label class="form-label">Filière <span class="text-danger">*</span></label>
-                <select name="filiere_id" class="form-select" required>
-                    @foreach($filieres as $f)
-                    <option value="{{ $f->id }}" {{ $groupe->filiere_id==$f->id ? 'selected':'' }}>
-                        {{ $f->code }} — {{ $f->nom }}
-                    </option>
-                    @endforeach
-                </select>
+            <div class="col-md-8">
+                <div class="field-group">
+                    <label class="form-label">Filière <span class="text-danger">*</span></label>
+                    <select name="filiere_id" class="form-select @error('filiere_id') is-invalid @enderror" required>
+                        @foreach($filieres as $f)
+                        <option value="{{ $f->id }}" {{ old('filiere_id', $groupe->filiere_id)==$f->id ? 'selected':'' }}>
+                            {{ $f->code }} — {{ $f->nom }}
+                        </option>
+                        @endforeach
+                    </select>
+                </div>
             </div>
-            <div class="col-12">
-                <label class="form-label">Année</label>
-                <select name="annee" class="form-select">
-                    <option value="1" {{ $groupe->annee=='1'?'selected':'' }}>1ère année</option>
-                    <option value="2" {{ $groupe->annee=='2'?'selected':'' }}>2ème année</option>
-                </select>
+            <div class="col-md-4">
+                <div class="field-group">
+                    <label class="form-label">Année de Formation <span class="text-danger">*</span></label>
+                    <select name="annee" class="form-select">
+                        <option value="1" {{ old('annee', $groupe->annee)=='1'?'selected':'' }}>1ère année</option>
+                        <option value="2" {{ old('annee', $groupe->annee)=='2'?'selected':'' }}>2ème année</option>
+                    </select>
+                </div>
             </div>
-            <div class="col-12 d-flex justify-content-end gap-2">
-                <a href="{{ route('admin.groupes.index') }}" class="btn btn-outline-secondary">Annuler</a>
-                <button type="submit" class="btn btn-primary"><i class="bi bi-check-circle me-1"></i>Enregistrer</button>
+
+            <div class="col-12 d-flex justify-content-end gap-3 mt-4 pt-4 border-top">
+                <a href="{{ route('admin.groupes.index') }}" class="btn btn-outline-primary px-4">Annuler</a>
+                <button type="submit" class="btn btn-primary px-5">
+                    <i class="bi bi-save me-2"></i>Enregistrer les modifications
+                </button>
             </div>
         </div>
     </form>
 </div>
-</div></div>
+</div>
+</div>
 @endsection

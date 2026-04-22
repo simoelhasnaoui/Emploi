@@ -2,37 +2,47 @@
 @section('title', 'Formateurs')
 @section('content')
 <div class="topbar">
-    <h1 class="page-title"><i class="bi bi-person-badge me-2 text-primary"></i>Formateurs</h1>
-    <a href="{{ route('admin.formateurs.create') }}" class="btn btn-primary btn-sm">
-        <i class="bi bi-plus-circle me-1"></i>Nouveau Formateur
+    <h1 class="echo-title" data-text="Formateurs">
+        <span>Formateurs</span>
+    </h1>
+    <a href="{{ route('admin.formateurs.create') }}" class="btn btn-primary">
+        <i class="bi bi-plus-square me-2"></i>Nouveau Formateur
     </a>
 </div>
+
 <div class="table-card">
     <div class="table-responsive">
-        <table class="table table-hover mb-0">
+        <table class="table mb-0">
             <thead>
                 <tr><th>Matricule</th><th>Nom Complet</th><th>Email</th><th>Spécialité</th><th>Téléphone</th><th>Séances</th><th>Actions</th></tr>
             </thead>
             <tbody>
                 @forelse($formateurs as $f)
                 <tr>
-                    <td><span class="badge bg-dark bg-opacity-10 text-dark fw-600">{{ $f->matricule }}</span></td>
-                    <td class="fw-500">{{ $f->prenom }} {{ $f->nom }}</td>
-                    <td class="text-muted">{{ $f->email }}</td>
-                    <td>{{ $f->specialite ?? '—' }}</td>
-                    <td>{{ $f->telephone ?? '—' }}</td>
-                    <td><span class="badge bg-secondary">{{ $f->seances_count }}</span></td>
+                    <td><span class="badge" style="background: var(--text-color); color: #fff; border-radius: 0; font-size: 10px; font-weight: 700;">{{ $f->matricule }}</span></td>
+                    <td class="fw-700" style="font-family: 'Clash Display', sans-serif; font-size: 0.95rem;">{{ $f->prenom }} {{ $f->nom }}</td>
+                    <td class="text-muted" style="font-size: 13px;">{{ $f->email }}</td>
+                    <td style="font-size: 13px;">{{ $f->specialite ?? '—' }}</td>
+                    <td style="font-size: 13px;">{{ $f->telephone ?? '—' }}</td>
                     <td>
-                        <a href="{{ route('admin.formateurs.edit', $f) }}" class="btn btn-sm btn-outline-primary"><i class="bi bi-pencil"></i></a>
-                        <form action="{{ route('admin.formateurs.destroy', $f) }}" method="POST" class="d-inline"
-                              onsubmit="return confirm('Supprimer ce formateur ?')">
-                            @csrf @method('DELETE')
-                            <button class="btn btn-sm btn-outline-danger"><i class="bi bi-trash"></i></button>
-                        </form>
+                        <div class="d-flex align-items-center gap-2">
+                            <i class="bi bi-calendar-check text-muted" style="font-size: 12px;"></i>
+                            <span class="fw-700" style="color: var(--primary);">{{ $f->seances_count }}</span>
+                        </div>
+                    </td>
+                    <td>
+                        <div class="d-flex gap-1">
+                            <a href="{{ route('admin.formateurs.edit', $f) }}" class="btn btn-sm btn-outline-primary" style="padding: 4px 8px;"><i class="bi bi-pencil"></i></a>
+                            <form action="{{ route('admin.formateurs.destroy', $f) }}" method="POST" class="d-inline"
+                                onsubmit="return confirm('Supprimer ce formateur ?')">
+                                @csrf @method('DELETE')
+                                <button class="btn btn-sm btn-outline-danger" style="padding: 4px 8px; border-radius: 0;"><i class="bi bi-trash"></i></button>
+                            </form>
+                        </div>
                     </td>
                 </tr>
                 @empty
-                <tr><td colspan="7" class="text-center text-muted py-4">Aucun formateur</td></tr>
+                <tr><td colspan="7" class="text-center text-muted py-5" style="letter-spacing: 1px;">Aucun formateur</td></tr>
                 @endforelse
             </tbody>
         </table>

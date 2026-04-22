@@ -1,22 +1,18 @@
-{{-- Sidebar dynamique selon le rôle --}}
+{{-- Sidebar Suisse Minimaliste --}}
 <aside class="sidebar">
     <div class="sidebar-brand">
-        <div class="d-flex align-items-center gap-2 mb-1">
-            <div style="width:32px;height:32px;border-radius:8px;background:linear-gradient(135deg,#349fba,#06b6d4);display:flex;align-items:center;justify-content:center;">
-                <i class="bi bi-calendar3 text-white" style="font-size:.9rem;"></i>
-            </div>
-            <div>
-                <div class="brand-name">Emploi du Temps</div>
-                <div class="brand-sub">Pôle Digital & IA</div>
-            </div>
-        </div>
+        <a href="{{ route('dashboard') }}" class="text-decoration-none">
+            <x-application-logo style="height: 40px; width: auto; max-width: 120px; object-fit: contain;" />
+            <div class="brand-name">DIGITAL & IA.</div>
+
+        </a>
     </div>
 
     <nav class="sidebar-nav">
         @if(auth()->user()->isAdmin())
             <div class="sidebar-section-label">Principal</div>
             <a href="{{ route('admin.dashboard') }}" class="sidebar-link {{ request()->routeIs('admin.dashboard') ? 'active' : '' }}">
-                <i class="bi bi-speedometer2"></i> Tableau de bord
+                <i class="bi bi-speedometer2"></i> Tableau de Bord
             </a>
 
             <div class="sidebar-section-label">Gestion</div>
@@ -33,39 +29,36 @@
                 <i class="bi bi-building"></i> Salles
             </a>
 
-            <div class="sidebar-section-label">Planification</div>
+            <div class="sidebar-section-label">Calendrier</div>
             <a href="{{ route('admin.seances.index') }}" class="sidebar-link {{ request()->routeIs('admin.seances.index') ? 'active' : '' }}">
                 <i class="bi bi-calendar3"></i> Emploi du Temps
             </a>
             <a href="{{ route('admin.seances.create') }}" class="sidebar-link {{ request()->routeIs('admin.seances.create') ? 'active' : '' }}">
-                <i class="bi bi-plus-circle"></i> Planifier Séance
+                <i class="bi bi-plus-square"></i> Planifier
             </a>
 
         @elseif(auth()->user()->isFormateur())
-            <div class="sidebar-section-label">Mon espace</div>
+            <div class="sidebar-section-label">Espace Formateur</div>
             <a href="{{ route('formateur.dashboard') }}" class="sidebar-link {{ request()->routeIs('formateur.dashboard') ? 'active' : '' }}">
-                <i class="bi bi-calendar3"></i> Mon Emploi du Temps
+                <i class="bi bi-calendar-event"></i> Mon Planning
             </a>
             <a href="{{ route('formateur.recherche') }}" class="sidebar-link {{ request()->routeIs('formateur.recherche') ? 'active' : '' }}">
-                <i class="bi bi-search"></i> Rechercher
+                <i class="bi bi-search"></i> Recherche
             </a>
             <a href="{{ route('formateur.profil') }}" class="sidebar-link {{ request()->routeIs('formateur.profil') ? 'active' : '' }}">
-                <i class="bi bi-person-circle"></i> Mon Profil
+                <i class="bi bi-shield-lock"></i> Mon Profil
             </a>
         @endif
     </nav>
 
     <div class="sidebar-footer">
         <div class="user-name">{{ auth()->user()->name }}</div>
-        <div class="user-info">
-            <span class="badge bg-primary bg-opacity-25 text-primary" style="font-size:.65rem;">
-                {{ ucfirst(auth()->user()->role) }}
-            </span>
-        </div>
-        <form method="POST" action="{{ route('logout') }}" class="mt-2">
+        <div class="user-role">{{ auth()->user()->role == 'admin' ? 'Administrateur' : 'Formateur' }}</div>
+        
+        <form method="POST" action="{{ route('logout') }}" class="mt-3">
             @csrf
-            <button type="submit" class="btn btn-sm w-100 text-white" style="background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.15);font-size:.75rem;">
-                <i class="bi bi-box-arrow-right"></i> Déconnexion
+            <button type="submit" class="btn btn-outline-primary btn-sm w-100 text-uppercase" style="font-size: 10px; letter-spacing: 1px;">
+                <i class="bi bi-box-arrow-right me-1"></i> Déconnexion
             </button>
         </form>
     </div>

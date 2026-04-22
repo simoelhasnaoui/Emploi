@@ -12,7 +12,7 @@ class SeanceSeeder extends Seeder
 {
     public function run(): void
     {
-        $groupe   = Groupe::where('code', 'WFS2-G1')->first();
+        $groupe   = Groupe::where('code', 'DEVOWFS201')->first();
         $formateur = Formateur::where('matricule', 'F001')->first();
         $salle    = Salle::where('code', 'SM-01')->first();
 

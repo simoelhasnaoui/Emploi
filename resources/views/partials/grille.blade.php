@@ -1,60 +1,657 @@
-{{-- Partial réutilisable : grille hebdomadaire --}}
-@php
-    $colors = ['Cours' => 'Cours', 'TP' => 'TP', 'TD' => 'TD'];
-@endphp
-<div class="table-responsive">
-<table class="timetable">
-    <thead>
-        <tr>
-            <th style="width:110px;">Créneau / Jour</th>
-            @foreach($jours as $jour)
-            <th>{{ $jour }}</th>
-            @endforeach
-        </tr>
-    </thead>
-    <tbody>
-        @foreach($creneaux as $num => $horaire)
-        <tr>
-            <td class="creneau-header" style="background:#1e3a5f;">
-                <div style="font-weight:700;font-size:.75rem;">C{{ $num }}</div>
-                <div style="font-size:.65rem;opacity:.7;">{{ $horaire['debut'] }}-{{ $horaire['fin'] }}</div>
-            </td>
-            @foreach($jours as $jour)
-            <td>
-                @if(isset($seances[$jour][$num]))
-                    @foreach($seances[$jour][$num] as $s)
-                    <div class="seance-card {{ $s->type_seance }}">
-                        <div class="matiere">{{ $s->matiere }}</div>
-                        @isset($s->groupe)
-                        <div class="details"><i class="bi bi-people"></i> {{ $s->groupe->code }}</div>
-                        @endisset
-                        @isset($s->formateur)
-                        <div class="details"><i class="bi bi-person"></i> {{ $s->formateur->prenom }} {{ $s->formateur->nom }}</div>
-                        @endisset
-                        <div class="details"><i class="bi bi-building"></i> {{ $s->salle->code }}</div>
-                        <span class="badge mt-1 badge-type
-                            @if($s->type_seance==='Cours') bg-primary
-                            @elseif($s->type_seance==='TP') bg-success
-                            @else bg-warning text-dark
-                            @endif">{{ $s->type_seance }}</span>
-                        @canany(['admin'])
-                        <form action="{{ route('admin.seances.destroy', $s) }}" method="POST" class="d-inline"
-                              onsubmit="return confirm('Supprimer cette séance ?')">
-                            @csrf @method('DELETE')
-                            <button class="btn btn-link btn-sm p-0 ms-1 text-danger" style="font-size:.65rem;" title="Supprimer">
-                                <i class="bi bi-trash"></i>
-                            </button>
-                        </form>
-                        @endcanany
-                    </div>
+{{-- Partial réutilisable : grille hebdomadaire — premium Swiss timetable --}}
+    @once('weekly-grid-styles-inline')
+        <style>
+            /* ══════════════════════════════════════════════════════
+               WEEKLY GRID — Premium Swiss Timetable
+               ══════════════════════════════════════════════════════ */
+
+            .weekly-grid-wrap {
+                overflow-x: auto;
+                border-radius: 14px;
+                background: #fff;
+                box-shadow:
+                    0 1px 3px rgba(15, 23, 42, 0.04),
+                    0 8px 32px rgba(52, 159, 186, 0.06);
+                border: 1px solid rgba(52, 159, 186, 0.10);
+            }
+
+            /* Subtle inner shadow for depth */
+            .weekly-grid-wrap::-webkit-scrollbar {
+                height: 6px;
+            }
+            .weekly-grid-wrap::-webkit-scrollbar-track {
+                background: rgba(52, 159, 186, 0.04);
+                border-radius: 0 0 14px 14px;
+            }
+            .weekly-grid-wrap::-webkit-scrollbar-thumb {
+                background: rgba(52, 159, 186, 0.2);
+                border-radius: 3px;
+            }
+            .weekly-grid-wrap::-webkit-scrollbar-thumb:hover {
+                background: rgba(52, 159, 186, 0.35);
+            }
+
+            table.weekly-grid {
+                display: table !important;
+                width: 100%;
+                border-collapse: separate;
+                border-spacing: 0;
+                table-layout: fixed;
+                min-width: 960px;
+            }
+
+            .weekly-grid thead,
+            .weekly-grid tbody,
+            .weekly-grid tr {
+                display: revert !important;
+            }
+
+            .weekly-grid th,
+            .weekly-grid td {
+                display: table-cell !important;
+            }
+
+            /* ── Header Row ── */
+            .weekly-grid thead th {
+                background: linear-gradient(180deg, rgba(52, 159, 186, 0.06) 0%, rgba(52, 159, 186, 0.02) 100%);
+                color: var(--primary);
+                font-family: 'Satoshi', sans-serif;
+                font-size: 10.5px;
+                font-weight: 700;
+                letter-spacing: 0.12em;
+                text-transform: uppercase;
+                text-align: center;
+                vertical-align: middle;
+                padding: 16px 12px;
+                border-bottom: 2px solid rgba(52, 159, 186, 0.18);
+                border-right: 1px solid rgba(52, 159, 186, 0.06);
+                position: relative;
+            }
+
+            .weekly-grid thead th:first-child {
+                width: 130px;
+                color: rgba(15, 23, 42, 0.55);
+                background: linear-gradient(180deg, rgba(15, 23, 42, 0.03) 0%, rgba(15, 23, 42, 0.01) 100%);
+                border-right: 2px solid rgba(52, 159, 186, 0.12);
+                font-size: 9.5px;
+                letter-spacing: 0.15em;
+            }
+
+            .weekly-grid thead th:last-child {
+                border-right: none;
+            }
+
+            /* Active day highlight */
+            .weekly-grid thead th.today-col {
+                color: #fff;
+                background: linear-gradient(180deg, var(--primary) 0%, var(--primary-dark) 100%);
+                border-bottom-color: var(--primary-dark);
+            }
+
+            /* ── Body Cells ── */
+            .weekly-grid tbody td {
+                border-right: 1px solid rgba(52, 159, 186, 0.06);
+                border-bottom: 1px solid rgba(52, 159, 186, 0.06);
+                vertical-align: top;
+                padding: 8px;
+                min-height: 130px;
+                background: #fff;
+                transition: background 0.2s ease;
+            }
+
+            .weekly-grid tbody tr:nth-child(even) td:not(.weekly-grid__creneau) {
+                background: rgba(248, 250, 252, 0.7);
+            }
+
+            .weekly-grid tbody td:last-child {
+                border-right: none;
+            }
+
+            /* Today column highlight */
+            .weekly-grid tbody td.today-col {
+                background: rgba(52, 159, 186, 0.025);
+            }
+            .weekly-grid tbody tr:nth-child(even) td.today-col:not(.weekly-grid__creneau) {
+                background: rgba(52, 159, 186, 0.04);
+            }
+
+            /* ── Row entrance animation ── */
+            @keyframes gridRowIn {
+                from {
+                    opacity: 0;
+                    transform: translateY(12px);
+                }
+                to {
+                    opacity: 1;
+                    transform: translateY(0);
+                }
+            }
+            .weekly-grid tbody tr {
+                animation: gridRowIn 0.45s cubic-bezier(0.16, 1, 0.3, 1) both;
+            }
+            .weekly-grid tbody tr:nth-child(1) { animation-delay: 0.04s; }
+            .weekly-grid tbody tr:nth-child(2) { animation-delay: 0.08s; }
+            .weekly-grid tbody tr:nth-child(3) { animation-delay: 0.12s; }
+            .weekly-grid tbody tr:nth-child(4) { animation-delay: 0.16s; }
+
+            /* ── Créneau Column (left sidebar) ── */
+            .weekly-grid__creneau {
+                width: 130px;
+                text-align: center;
+                vertical-align: middle !important;
+                background: linear-gradient(
+                    160deg,
+                    rgba(52, 159, 186, 0.08) 0%,
+                    rgba(52, 159, 186, 0.02) 100%
+                ) !important;
+                border-right: 2px solid rgba(52, 159, 186, 0.12) !important;
+                padding: 14px 12px !important;
+                position: relative;
+            }
+
+            .weekly-grid__slot-num {
+                display: block;
+                font-family: 'Clash Display', sans-serif;
+                font-weight: 700;
+                font-size: 1.15rem;
+                color: var(--primary);
+                line-height: 1;
+                letter-spacing: -0.02em;
+            }
+
+            .weekly-grid__slot-time {
+                display: inline-block;
+                margin-top: 6px;
+                font-size: 9.5px;
+                font-weight: 700;
+                letter-spacing: 0.08em;
+                color: rgba(15, 23, 42, 0.4);
+                text-transform: uppercase;
+                background: rgba(52, 159, 186, 0.06);
+                padding: 3px 8px;
+                border-radius: 4px;
+            }
+
+            /* ── Session Card ── */
+            .weekly-grid .seance-card-inner {
+                display: flex;
+                flex-direction: column;
+                gap: 6px;
+                min-height: 100%;
+                padding: 12px 12px 10px;
+                margin: 0 auto;
+                max-width: 100%;
+                border-radius: 10px;
+                border: 1px solid rgba(52, 159, 186, 0.10);
+                background: linear-gradient(168deg, #fff 0%, rgba(248, 250, 252, 0.95) 100%);
+                box-shadow:
+                    0 1px 2px rgba(15, 23, 42, 0.04),
+                    0 4px 12px rgba(15, 23, 42, 0.03);
+                text-align: center;
+                align-items: center;
+                transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+                position: relative;
+                overflow: hidden;
+                cursor: grab;
+            }
+
+            /* Colored top accent bar */
+            .weekly-grid .seance-card-inner::before {
+                content: '';
+                position: absolute;
+                top: 0;
+                left: 0;
+                right: 0;
+                height: 3px;
+                border-radius: 10px 10px 0 0;
+                background: var(--card-accent, var(--primary));
+                opacity: 0.85;
+                transition: opacity 0.25s ease;
+            }
+
+            .weekly-grid .seance-card-inner:hover {
+                transform: translateY(-3px);
+                box-shadow:
+                    0 8px 24px rgba(15, 23, 42, 0.06),
+                    0 2px 8px rgba(52, 159, 186, 0.08);
+                border-color: rgba(52, 159, 186, 0.20);
+            }
+            .weekly-grid .seance-card-inner:hover::before {
+                opacity: 1;
+            }
+
+            .weekly-grid .seance-card-inner:active {
+                cursor: grabbing;
+            }
+
+            /* ── Card Content ── */
+            .weekly-grid .matiere {
+                font-family: 'Clash Display', sans-serif;
+                font-weight: 700;
+                font-size: 0.78rem;
+                line-height: 1.2;
+                color: var(--text-color);
+                max-width: 100%;
+                margin-top: 2px;
+            }
+
+            .weekly-grid .details {
+                font-size: 10px;
+                color: rgba(15, 23, 42, 0.55);
+                line-height: 1.4;
+                display: flex;
+                align-items: center;
+                gap: 4px;
+            }
+
+            .weekly-grid .details i {
+                color: var(--primary);
+                opacity: 0.65;
+                font-size: 10px;
+                flex-shrink: 0;
+            }
+
+            /* ── Type Badges ── */
+            .weekly-grid .badge-type {
+                display: inline-flex;
+                align-items: center;
+                margin-top: auto;
+                padding: 3px 10px;
+                border-radius: 6px;
+                font-size: 9px;
+                font-weight: 700;
+                letter-spacing: 0.08em;
+                text-transform: uppercase;
+                transition: all 0.2s ease;
+            }
+
+            .weekly-grid .badge-type--cours {
+                background: rgba(52, 159, 186, 0.08);
+                color: var(--primary);
+                border: 1px solid rgba(52, 159, 186, 0.18);
+            }
+
+            .weekly-grid .badge-type--tp {
+                background: rgba(16, 185, 129, 0.08);
+                color: #059669;
+                border: 1px solid rgba(16, 185, 129, 0.18);
+            }
+
+            .weekly-grid .badge-type--td {
+                background: rgba(245, 158, 11, 0.08);
+                color: #b45309;
+                border: 1px solid rgba(245, 158, 11, 0.18);
+            }
+
+            .weekly-grid .seance-card-inner:hover .badge-type--cours {
+                background: rgba(52, 159, 186, 0.14);
+            }
+            .weekly-grid .seance-card-inner:hover .badge-type--tp {
+                background: rgba(16, 185, 129, 0.14);
+            }
+            .weekly-grid .seance-card-inner:hover .badge-type--td {
+                background: rgba(245, 158, 11, 0.14);
+            }
+
+            /* ── Card Footer (badge + delete) ── */
+            .weekly-grid .card-footer-row {
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                width: 100%;
+                margin-top: auto;
+                padding-top: 6px;
+                border-top: 1px solid rgba(52, 159, 186, 0.06);
+            }
+
+            .weekly-grid .btn-delete-seance {
+                display: inline-flex;
+                align-items: center;
+                justify-content: center;
+                width: 24px;
+                height: 24px;
+                border: none;
+                background: rgba(239, 68, 68, 0.06);
+                color: rgba(239, 68, 68, 0.5);
+                border-radius: 6px;
+                font-size: 12px;
+                cursor: pointer;
+                transition: all 0.2s ease;
+                padding: 0;
+            }
+            .weekly-grid .btn-delete-seance:hover {
+                background: rgba(239, 68, 68, 0.12);
+                color: #ef4444;
+                transform: scale(1.1);
+            }
+
+            /* ── Empty Cells ── */
+            .weekly-grid .empty-cell {
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                font-size: 1.1rem;
+                color: rgba(52, 159, 186, 0.15);
+                text-align: center;
+                min-height: 110px;
+                cursor: pointer;
+                transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+                border-radius: 10px;
+                border: 1.5px dashed rgba(52, 159, 186, 0.10);
+                background: rgba(52, 159, 186, 0.01);
+                position: relative;
+            }
+
+            .weekly-grid .empty-cell:hover {
+                color: var(--primary);
+                background: rgba(52, 159, 186, 0.04);
+                border-color: rgba(52, 159, 186, 0.25);
+                transform: scale(1.02);
+            }
+
+            .weekly-grid .empty-cell:hover i {
+                animation: emptyPulse 1.2s ease infinite;
+            }
+
+            @keyframes emptyPulse {
+                0%, 100% { transform: scale(1); opacity: 1; }
+                50% { transform: scale(1.2); opacity: 0.7; }
+            }
+
+            /* ── Drop-Zone Highlighting ── */
+            .weekly-grid .td-slot:has(.sortable-ghost) {
+                background: rgba(52, 159, 186, 0.04) !important;
+            }
+            .weekly-grid .td-slot:has(.sortable-ghost) .empty-cell {
+                display: none;
+            }
+
+            /* ── Enhanced Drag States ── */
+            .weekly-grid .sortable-ghost {
+                opacity: 0.25 !important;
+                border: 2px dashed rgba(52, 159, 186, 0.3) !important;
+                background: rgba(52, 159, 186, 0.03) !important;
+                border-radius: 10px;
+                transform: scale(0.96);
+            }
+            .weekly-grid .sortable-drag {
+                opacity: 1 !important;
+                transform: rotate(1.5deg) scale(1.04);
+                box-shadow:
+                    0 20px 40px rgba(15, 23, 42, 0.12),
+                    0 8px 16px rgba(52, 159, 186, 0.08) !important;
+                cursor: grabbing !important;
+                border-radius: 10px;
+                z-index: 9999;
+            }
+
+            /* ── Responsive helpers ── */
+            @media (max-width: 1200px) {
+                table.weekly-grid {
+                    min-width: 880px;
+                }
+            }
+        </style>
+    @endonce
+
+    <div class="weekly-grid-wrap">
+        <table class="weekly-grid">
+            <thead>
+                <tr>
+                    <th>Créneau / Jour</th>
+                    @foreach($jours as $jour)
+                        <th class="{{ $jour === now()->locale('fr')->isoFormat('dddd') ? 'today-col' : '' }}">{{ $jour }}</th>
                     @endforeach
-                @else
-                    <div class="empty-cell">—</div>
-                @endif
-            </td>
-            @endforeach
-        </tr>
-        @endforeach
-    </tbody>
-</table>
-</div>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach($creneaux as $num => $horaire)
+                    <tr>
+                        <td class="weekly-grid__creneau">
+                            <span class="weekly-grid__slot-num">C{{ $num }}</span>
+                            <span class="weekly-grid__slot-time">{{ $horaire['debut'] }} — {{ $horaire['fin'] }}</span>
+                        </td>
+                        @foreach($jours as $jour)
+                            <td class="td-slot {{ $jour === now()->locale('fr')->isoFormat('dddd') ? 'today-col' : '' }}" data-jour="{{ $jour }}" data-creneau="{{ $num }}">
+                                @if(isset($seances[$jour][$num]) && count($seances[$jour][$num]) > 0)
+                                    @foreach($seances[$jour][$num] as $s)
+                                        @php
+                                            $accentColor = $s->type_seance === 'Cours' ? 'var(--primary)' : ($s->type_seance === 'TP' ? '#10b981' : '#f59e0b');
+                                            $badgeClass = $s->type_seance === 'Cours' ? 'badge-type--cours' : ($s->type_seance === 'TP' ? 'badge-type--tp' : 'badge-type--td');
+                                        @endphp
+                                        <div class="seance-card-inner draggable-card"
+                                             data-seance-id="{{ $s->id }}"
+                                             style="--card-accent: {{ $accentColor }};">
+                                            <div class="matiere">{{ $s->matiere }}</div>
+
+                                            <div class="d-flex flex-column gap-1 align-items-center w-100">
+                                                @isset($s->groupe)
+                                                    <div class="details"><i class="bi bi-people-fill"></i>{{ $s->groupe->code }}</div>
+                                                @endisset
+                                                @isset($s->formateur)
+                                                    <div class="details"><i class="bi bi-person-fill"></i>{{ $s->formateur->prenom }} {{ $s->formateur->nom }}</div>
+                                                @endisset
+                                                <div class="details"><i class="bi bi-building-fill"></i>{{ $s->salle->code }}</div>
+                                            </div>
+
+                                            <div class="card-footer-row">
+                                                <span class="badge-type {{ $badgeClass }}">{{ $s->type_seance }}</span>
+
+                                                @canany(['admin'])
+                                                    <form action="{{ route('admin.seances.destroy', $s) }}" method="POST"
+                                                        class="d-inline" onsubmit="return confirm('Supprimer cette séance ?')">
+                                                        @csrf @method('DELETE')
+                                                        <button type="submit" class="btn-delete-seance"
+                                                            title="Supprimer" aria-label="Supprimer">
+                                                            <i class="bi bi-trash3"></i>
+                                                        </button>
+                                                    </form>
+                                                @endcanany
+                                            </div>
+                                        </div>
+                                    @endforeach
+                                @else
+                                    <div class="empty-cell" onclick="window.__openQuickAdd && window.__openQuickAdd('{{ $jour }}', {{ $num }})">
+                                        <i class="bi bi-plus-lg"></i>
+                                    </div>
+                                @endif
+                            </td>
+                        @endforeach
+                    </tr>
+                @endforeach
+            </tbody>
+        </table>
+    </div>
+
+@auth
+@if(auth()->user()->isAdmin())
+@push('scripts')
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    try {
+        console.log('[Timetable] Initializing interactive layers...');
+
+        window.__openQuickAdd = function(jour, creneau) {
+            const jourInput = document.getElementById('qa_jour');
+            const creneauInput = document.getElementById('qa_creneau');
+            if (jourInput) jourInput.value = jour;
+            if (creneauInput) creneauInput.value = creneau;
+            
+            const modalEl = document.getElementById('quickAddModal');
+            if (modalEl) {
+                const modal = new bootstrap.Modal(modalEl);
+                modal.show();
+            }
+        };
+
+        const qaGroupeSelect = document.getElementById('qa_groupe');
+        const qaMatiereSelect = document.getElementById('qa_matiere');
+        
+        if (qaGroupeSelect) {
+            qaGroupeSelect.addEventListener('change', function() {
+                const selected = this.options[this.selectedIndex];
+                const filiereId = selected ? selected.dataset.filiere : null;
+                
+                if (filiereId) {
+                    fetch(`/modules?filiere_id=${filiereId}`, { headers: { 'Accept': 'application/json' } })
+                        .then(r => r.json())
+                        .then(modules => {
+                            qaMatiereSelect.innerHTML = '<option value="">— Sélectionner un module —</option>';
+                            modules.forEach(m => {
+                                const opt = document.createElement('option');
+                                opt.value = m.nom;
+                                opt.textContent = m.code ? `${m.code} — ${m.nom}` : m.nom;
+                                qaMatiereSelect.appendChild(opt);
+                            });
+                        })
+                        .catch(err => console.error('[Modules API Error]', err));
+                } else {
+                    qaMatiereSelect.innerHTML = '<option value="">— Choisir un groupe d\'abord —</option>';
+                }
+            });
+        }
+
+        // Initialize Sortable with enhanced UX
+        function initSortable() {
+            if(typeof Sortable === 'undefined') return;
+            document.querySelectorAll('.td-slot').forEach(cell => {
+                if (cell._sortable) cell._sortable.destroy();
+                cell._sortable = new Sortable(cell, {
+                    group: 'shared',
+                    animation: 250,
+                    easing: 'cubic-bezier(0.16, 1, 0.3, 1)',
+                    ghostClass: 'sortable-ghost',
+                    dragClass: 'sortable-drag',
+                    forceFallback: false,
+                    onStart: function(evt) {
+                        document.body.style.cursor = 'grabbing';
+                    },
+                    onMove: function (evt) {
+                        const targetHasCard = evt.to.querySelector('.draggable-card:not(.sortable-chosen):not(.sortable-ghost)');
+                        if (targetHasCard && evt.from !== evt.to) {
+                            return false; 
+                        }
+                    },
+                    onEnd: function (evt) {
+                        document.body.style.cursor = '';
+
+                        const itemEl = evt.item;
+                        const toContainer = evt.to;
+                        const fromContainer = evt.from;
+                        if (toContainer === fromContainer) return;
+
+                        // Immediately hide the empty-cell in destination to prevent flash
+                        const destEmpty = toContainer.querySelector('.empty-cell');
+                        if (destEmpty) destEmpty.remove();
+
+                        const seanceId = itemEl.dataset.seanceId;
+                        const toJour = toContainer.dataset.jour;
+                        const toCreneau = toContainer.dataset.creneau;
+                        if (seanceId && toJour && toCreneau) {
+                            handleMove(seanceId, toJour, toCreneau, itemEl, fromContainer, false);
+                        }
+                    }
+                });
+            });
+        }
+        initSortable();
+
+        // ── Robust Form Submission (Click-based) ──
+        const qaSubmitBtn = document.getElementById('qaSubmitBtn');
+        const qaForm = document.getElementById('quickAddForm');
+        
+        if (qaSubmitBtn && qaForm) {
+            qaSubmitBtn.addEventListener('click', async function(e) {
+                e.preventDefault();
+                console.log('[QuickAdd] Click initiated');
+
+                const btn = this;
+                const originalHtml = btn.innerHTML;
+                
+                // Basic Validation Check
+                if (!qaForm.checkValidity()) {
+                    qaForm.reportValidity();
+                    return;
+                }
+
+                btn.disabled = true;
+                btn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>EN COURS...';
+
+                try {
+                    const formData = new FormData(qaForm);
+                    const payload = Object.fromEntries(formData.entries());
+                    delete payload._token;
+
+                    console.log('[QuickAdd] Sending payload:', payload);
+
+                    const data = await window.fetchAjax('/admin/seances', {
+                        method: 'POST',
+                        body: JSON.stringify(payload)
+                    });
+
+                    if (data.success) {
+                        window.showToast(data.message || 'Séance créée !');
+                        const modal = bootstrap.Modal.getInstance(document.getElementById('quickAddModal'));
+                        if (modal) modal.hide();
+                        setTimeout(() => location.reload(), 800);
+                    }
+                } catch (err) {
+                    console.error('[QuickAdd AJAX Error]', err);
+                    window.showToast(err.message || 'Erreur lors de la création.', 'error');
+                } finally {
+                    btn.disabled = false;
+                    btn.innerHTML = originalHtml;
+                }
+            });
+        }
+    } catch (globalErr) {
+        console.error('[Timetable Critical Init Error]', globalErr);
+    }
+});
+
+async function handleMove(id, jour, creneau, element, fromSlot) {
+    try {
+        const data = await window.fetchAjax(`/admin/seances/${id}/move`, {
+            method: 'PATCH',
+            body: JSON.stringify({ jour, creneau: parseInt(creneau) })
+        });
+
+        if (data.success) {
+            window.showToast(data.message || 'Séance déplacée.');
+            const destEmpty = element.closest('.td-slot')?.querySelector('.empty-cell');
+            if (destEmpty) destEmpty.remove();
+            
+            // If fromSlot is now empty, add the empty-cell back
+            if (!fromSlot.querySelector('.draggable-card')) {
+                const em = document.createElement('div');
+                em.className = 'empty-cell';
+                em.innerHTML = '<i class="bi bi-plus-lg"></i>';
+                em.onclick = () => window.__openQuickAdd(fromSlot.dataset.jour, fromSlot.dataset.creneau);
+                fromSlot.appendChild(em);
+            }
+        }
+    } catch (err) {
+        window.showToast(err.message || 'Conflit détecté.', 'error');
+        fromSlot.appendChild(element);
+    }
+}
+
+function showConflictModal(id, jour, creneau, element, fromSlot, errors) {
+    const modalEl = document.getElementById('conflictModal');
+    const list    = document.getElementById('conflictList');
+    if (!modalEl || !list) return;
+    
+    list.innerHTML = (errors || []).map(e => `<li class="mb-2"><i class="bi bi-exclamation-triangle-fill me-2"></i>${e}</li>`).join('');
+    const modal = new bootstrap.Modal(modalEl);
+    modal.show();
+
+    // Only cancel option remains
+    document.getElementById('cancelConflictBtn').onclick = () => {
+        modal.hide();
+        fromSlot.appendChild(element);
+    };
+}
+</script>
+@endpush
+@endif
+@endauth
