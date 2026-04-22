@@ -179,6 +179,53 @@ class SeanceController extends Controller
         ]);
     }
 
+    public function show(Seance $seance)
+    {
+        $seance->load(['groupe', 'formateur', 'salle']);
+        return response()->json($seance);
+    }
+
+    public function update(Request $request, Seance $seance)
+    {
+        $request->validate([
+            'groupe_id' => 'required|exists:groupes,id',
+            'formateur_id' => 'required|exists:formateurs,id',
+            'salle_id' => 'required|exists:salles,id',
+            'matiere' => 'required|string',
+            'type_seance' => 'required|in:Cours,TP,TD',
+        ]);
+
+        // Support for AJAX or full form submission
+        $date = $request->input('date', $seance->date);
+        $creneau = (int) $request->input('creneau', $seance->creneau);
+
+        // Detect Conflicts
+        $conflits = $this->detecterConflits(
+            (int) $request->groupe_id,
+            (int) $request->formateur_id,
+            (int) $request->salle_id,
+            $date,
+            $creneau,
+            $seance->id
+        );
+
+        if (!empty($conflits)) {
+            return response()->json(['success' => false, 'errors' => $conflits], 422);
+        }
+
+        $seance->update($request->all());
+
+        if ($request->ajax()) {
+            return response()->json([
+                'success' => true,
+                'message' => 'Séance mise à jour avec succès.',
+                'seance' => $seance
+            ]);
+        }
+
+        return back()->with('success', 'Séance mise à jour.');
+    }
+
     public function destroy(Request $request, Seance $seance)
     {
         $seance->delete();

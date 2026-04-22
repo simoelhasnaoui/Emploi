@@ -47,6 +47,8 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'role:admin'])->grou
     Route::get('/seances/create', [Admin\SeanceController::class, 'create'])->name('seances.create');
     Route::post('/seances', [Admin\SeanceController::class, 'store'])->name('seances.store');
     Route::patch('/seances/{seance}/move', [Admin\SeanceController::class, 'move'])->name('seances.move');
+    Route::get('/seances/{seance}', [Admin\SeanceController::class, 'show'])->name('seances.show');
+    Route::put('/seances/{seance}', [Admin\SeanceController::class, 'update'])->name('seances.update');
     Route::delete('/seances/{seance}', [Admin\SeanceController::class, 'destroy'])->name('seances.destroy');
     Route::get('/seances/export', [Admin\SeanceController::class, 'exportPdf'])->name('seances.export');
 });

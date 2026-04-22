@@ -293,36 +293,17 @@
                 background: rgba(245, 158, 11, 0.14);
             }
 
-            /* ── Card Footer (badge + delete) ── */
-            .weekly-grid .card-footer-row {
-                display: flex;
-                align-items: center;
-                justify-content: space-between;
-                width: 100%;
-                margin-top: auto;
-                padding-top: 6px;
-                border-top: 1px solid rgba(52, 159, 186, 0.06);
+            .weekly-grid .seance-card-inner.is-unlocked {
+                border-color: var(--primary) !important;
+                box-shadow: 0 0 0 3px rgba(52, 159, 186, 0.2), 0 8px 24px rgba(15, 23, 42, 0.08) !important;
+                transform: translateY(-5px) !important;
+                cursor: grabbing !important;
+                animation: pulse-unlocked 2s infinite;
             }
-
-            .weekly-grid .btn-delete-seance {
-                display: inline-flex;
-                align-items: center;
-                justify-content: center;
-                width: 24px;
-                height: 24px;
-                border: none;
-                background: rgba(239, 68, 68, 0.06);
-                color: rgba(239, 68, 68, 0.5);
-                border-radius: 6px;
-                font-size: 12px;
-                cursor: pointer;
-                transition: all 0.2s ease;
-                padding: 0;
-            }
-            .weekly-grid .btn-delete-seance:hover {
-                background: rgba(239, 68, 68, 0.12);
-                color: #ef4444;
-                transform: scale(1.1);
+            @keyframes pulse-unlocked {
+                0% { box-shadow: 0 0 0 0px rgba(52, 159, 186, 0.4); }
+                70% { box-shadow: 0 0 0 10px rgba(52, 159, 186, 0); }
+                100% { box-shadow: 0 0 0 0px rgba(52, 159, 186, 0); }
             }
 
             /* ── Empty Cells ── */
@@ -480,13 +461,7 @@
                                                 <div class="details"><i class="bi bi-building-fill"></i>{{ $s->salle->code }}</div>
                                             </div>
 
-                                            <div class="card-footer-row">
-                                                <span class="badge-type {{ $badgeClass }}">{{ $s->type_seance }}</span>
-
-                                                @canany(['admin'])
-                                                    <button type="button" class="btn-delete-seance js-delete-seance" data-url="{{ route('admin.seances.destroy', $s) }}" title="Supprimer" aria-label="Supprimer"><i class="bi bi-trash3"></i></button>
-                                                @endcanany
-                                            </div>
+                                            <div class="card-footer-row d-flex justify-content-center"><span class="badge-type {{ $badgeClass }}">{{ $s->type_seance }}</span></div>
                                         </div>
                                     @endforeach
                                 @else
@@ -573,6 +548,7 @@ document.addEventListener('DOMContentLoaded', function() {
                     ghostClass: 'sortable-ghost',
                     dragClass: 'sortable-drag',
                     forceFallback: false,
+                    disabled: true, // Locked by default
                     onStart: function(evt) {
                         document.body.style.cursor = 'grabbing';
                     },
@@ -588,6 +564,11 @@ document.addEventListener('DOMContentLoaded', function() {
                         const itemEl = evt.item;
                         const toContainer = evt.to;
                         const fromContainer = evt.from;
+                        
+                        // AUTO-LOCK after move
+                        this.option('disabled', true);
+                        itemEl.classList.remove('is-unlocked');
+
                         if (toContainer === fromContainer) return;
 
                         // Immediately hide the empty-cell in destination to prevent flash
@@ -707,7 +688,7 @@ async function updateGrille(url, updateUrl = true) {
     }
 }
 
-// Global click listeners for navigation (Delegated)
+// Global click listeners for navigation & Interactivity (Delegated)
 document.addEventListener('click', async function(e) {
     // 1. Week Navigation
     const navLink = e.target.closest('.js-week-nav');
@@ -717,44 +698,158 @@ document.addEventListener('click', async function(e) {
         return;
     }
 
-    // 2. AJAX Deletion
-    const deleteBtn = e.target.closest('.js-delete-seance');
-    if (deleteBtn) {
-        e.preventDefault();
-        e.stopPropagation();
+    // 2. Single Click -> EDIT MODAL
+    const card = e.target.closest('.seance-card-inner');
+    // Important: check if it was not a drag or double-click initiation
+    if (card && !e.target.closest('.js-delete-seance')) {
+        // Prevent edit modal if it's currently being dragged (unlocked)
+        if (card.classList.contains('is-unlocked')) return;
 
-        if (!confirm('Êtes-vous sûr de vouloir supprimer cette séance ?')) return;
+        // Use a small delay to distinguish from dblclick
+        if (card._clickTimer) {
+            clearTimeout(card._clickTimer);
+            card._clickTimer = null;
+            return; // It's a dblclick, handled separately
+        }
 
-        const url = deleteBtn.dataset.url;
-        const card = deleteBtn.closest('.seance-card-inner');
+        card._clickTimer = setTimeout(() => {
+            showEditModal(card.dataset.seanceId);
+            card._clickTimer = null;
+        }, 200);
+    }
+});
 
-        deleteBtn.disabled = true;
-        deleteBtn.innerHTML = '<span class="spinner-border spinner-border-sm"></span>';
-
-        try {
-            const data = await window.fetchAjax(url, { method: 'DELETE' });
+// Double Click -> UNLOCK FOR DRAG
+document.addEventListener('dblclick', function(e) {
+    const card = e.target.closest('.seance-card-inner');
+    if (card) {
+        const slot = card.closest('.td-slot');
+        if (slot && slot._sortable) {
+            slot._sortable.option('disabled', false);
+            card.classList.add('is-unlocked');
+            window.showToast('Session déverrouillée ! Vous pouvez maintenant la déplacer.', 'info');
             
-            if (data.success) {
-                // Animate removal
-                card.style.transition = 'all 0.4s cubic-bezier(0.4, 0, 0.2, 1)';
-                card.style.opacity = '0';
-                card.style.transform = 'scale(0.9) translateY(10px)';
-                
-                setTimeout(() => {
-                    card.remove();
-                    window.showToast(data.message || 'Séance supprimée.');
-                    // Optional: refresh grid to ensure everything is synced
-                    // window.updateGrille(window.location.href, false);
-                }, 400);
-            }
-        } catch (err) {
-            console.error('[Delete AJAX Error]', err);
-            window.showToast(err.message || 'Erreur lors de la suppression.', 'error');
-            deleteBtn.disabled = false;
-            deleteBtn.innerHTML = '<i class="bi bi-trash3"></i>';
+            // Auto re-lock if user doesn't drag within 5 seconds?
+            // setTimeout(() => {
+            //    if (!card.classList.contains('sortable-chosen')) {
+            //        slot._sortable.option('disabled', true);
+            //        card.classList.remove('is-unlocked');
+            //    }
+            // }, 5000);
         }
     }
 });
+
+/**
+ * Edit Modal Logic
+ */
+window.showEditModal = async function(id) {
+    try {
+        const data = await window.fetchAjax(`/admin/seances/${id}`);
+        
+        // Populate fields
+        document.getElementById('edit_id').value = data.id;
+        document.getElementById('edit_groupe').value = data.groupe_id;
+        document.getElementById('edit_formateur').value = data.formateur_id;
+        document.getElementById('edit_salle').value = data.salle_id;
+        
+        // Trigger matiere load
+        const ev = new Event('change');
+        document.getElementById('edit_groupe').dispatchEvent(ev);
+        
+        // Set matiere after a small delay (to let the fetch finish)
+        setTimeout(() => {
+            document.getElementById('edit_matiere').value = data.matiere;
+        }, 300);
+
+        // Set type
+        const typeId = `edit_type_${data.type_seance.toLowerCase()}`;
+        const typeEl = document.getElementById(typeId);
+        if (typeEl) typeEl.checked = true;
+
+        const modal = new bootstrap.Modal(document.getElementById('editSeanceModal'));
+        modal.show();
+    } catch (err) {
+        window.showToast('Erreur lors du chargement des détails.', 'error');
+    }
+};
+
+// Edit Modal Type Loaders (Group -> Matiere)
+const editGroupeSelect = document.getElementById('edit_groupe');
+const editMatiereSelect = document.getElementById('edit_matiere');
+if (editGroupeSelect) {
+    editGroupeSelect.addEventListener('change', function() {
+        const selected = this.options[this.selectedIndex];
+        const filiereId = selected ? selected.dataset.filiere : null;
+        if (filiereId) {
+            fetch(`/modules?filiere_id=${filiereId}`, { headers: { 'Accept': 'application/json' } })
+                .then(r => r.json())
+                .then(modules => {
+                    editMatiereSelect.innerHTML = '<option value="">— Sélectionner un module —</option>';
+                    modules.forEach(m => {
+                        const opt = document.createElement('option');
+                        opt.value = m.nom;
+                        opt.textContent = m.code ? `${m.code} — ${m.nom}` : m.nom;
+                        editMatiereSelect.appendChild(opt);
+                    });
+                });
+        }
+    });
+}
+
+// Edit Form Submit
+const editSubmitBtn = document.getElementById('editSubmitBtn');
+const editForm = document.getElementById('editSeanceForm');
+if (editSubmitBtn && editForm) {
+    editSubmitBtn.addEventListener('click', async function(e) {
+        e.preventDefault();
+        const id = document.getElementById('edit_id').value;
+        const formData = new FormData(editForm);
+        const payload = Object.fromEntries(formData.entries());
+        
+        editSubmitBtn.disabled = true;
+        editSubmitBtn.innerHTML = '<span class="spinner-border spinner-border-sm"></span>';
+
+        try {
+            const data = await window.fetchAjax(`/admin/seances/${id}`, {
+                method: 'PUT',
+                body: JSON.stringify(payload)
+            });
+
+            if (data.success) {
+                window.showToast('Séance mise à jour !');
+                bootstrap.Modal.getInstance(document.getElementById('editSeanceModal')).hide();
+                window.updateGrille(window.location.href, false);
+            }
+        } catch (err) {
+            console.error(err);
+            window.showToast(err.message || 'Erreur lors de la mise à jour.', 'error');
+        } finally {
+            editSubmitBtn.disabled = false;
+            editSubmitBtn.innerHTML = 'ENREGISTRER';
+        }
+    });
+}
+
+// Edit Delete Action
+const editDeleteBtn = document.getElementById('editDeleteBtn');
+if (editDeleteBtn) {
+    editDeleteBtn.addEventListener('click', async function() {
+        if (!confirm('Supprimer cette séance ?')) return;
+        const id = document.getElementById('edit_id').value;
+        
+        try {
+            const data = await window.fetchAjax(`/admin/seances/${id}`, { method: 'DELETE' });
+            if (data.success) {
+                window.showToast('Séance supprimée.');
+                bootstrap.Modal.getInstance(document.getElementById('editSeanceModal')).hide();
+                window.updateGrille(window.location.href, false);
+            }
+        } catch (err) {
+            window.showToast('Erreur lors de la suppression.', 'error');
+        }
+    });
+}
 
 // Handle Back/Forward buttons
 window.addEventListener('popstate', function() {
