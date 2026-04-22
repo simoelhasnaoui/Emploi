@@ -276,7 +276,7 @@
 
         <!-- Search Section -->
         <div class="search-container">
-            <form method="GET" action="{{ route('home') }}" class="search-form">
+            <form method="GET" action="{{ route('home') }}" class="search-form" id="publicSearchForm">
                 <div class="field-group">
                     <span class="field-label">Filière</span>
                     <select id="filiere_sel">
@@ -308,9 +308,9 @@
         <section class="content-section">
             <div class="section-header">
                 <h2 class="section-title">
-                    <span style="opacity: 0.3">GROUPE</span> {{ $groupes->firstWhere('id', request('groupe_id'))->code ?? '' }}
+                    <span style="opacity: 0.3">GROUPE</span> <span id="selected_groupe_code">{{ $groupes->firstWhere('id', request('groupe_id'))->code ?? '' }}</span>
                 </h2>
-                <a href="{{ route('public.export.pdf', request()->query()) }}" class="auth-pill" style="border-width: 1px;">
+                <a href="{{ route('public.export.pdf', request()->query()) }}" class="auth-pill" id="publicPdfLink" style="border-width: 1px;">
                     <i class="bi bi-file-earmark-pdf me-2"></i>PDF
                 </a>
             </div>
@@ -483,6 +483,41 @@
             groupeSel.addEventListener('change', function() {
                 btnSearch.disabled = !this.value;
             });
+
+            // Intercept Search Form
+            const searchForm = document.getElementById('publicSearchForm');
+            if (searchForm) {
+                searchForm.addEventListener('submit', function(e) {
+                    e.preventDefault();
+                    if (!groupeSel.value) return;
+
+                    const formData = new FormData(this);
+                    // Add the selected groupe_id to params
+                    const params = new URLSearchParams(formData);
+                    params.set('groupe_id', groupeSel.value);
+                    const url = `${this.action}?${params.toString()}`;
+
+                    if (window.updateGrille) {
+                        window.updateGrille(url);
+
+                        // Update PDF link
+                        const pdfLink = document.getElementById('publicPdfLink');
+                        if (pdfLink) {
+                            const exportUrl = new URL('{{ route("public.export.pdf") }}', window.location.origin);
+                            params.forEach((v, k) => exportUrl.searchParams.set(k, v));
+                            pdfLink.setAttribute('href', exportUrl.toString());
+                        }
+
+                        // Update Title
+                        const selectedCode = groupeSel.options[groupeSel.selectedIndex]?.text;
+                        const titleSpan = document.getElementById('selected_groupe_code');
+                        if (titleSpan) titleSpan.textContent = selectedCode;
+                    } else {
+                        // Fallback
+                        window.location.href = url;
+                    }
+                });
+            }
         });
     </script>
 

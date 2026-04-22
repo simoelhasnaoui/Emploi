@@ -12,7 +12,7 @@
             <a href="{{ route('admin.seances.create') }}" class="btn btn-primary">
                 <i class="bi bi-plus-square me-2"></i>Planifier
             </a>
-            <a href="{{ route('admin.seances.export', request()->query()) }}" class="btn btn-outline-primary">
+            <a href="{{ route('admin.seances.export', request()->query()) }}" id="pdfExportLink" class="btn btn-outline-primary">
                 <i class="bi bi-file-earmark-pdf me-2"></i>PDF
             </a>
         </div>
@@ -58,8 +58,8 @@
                     style="height: 50px;" title="Rechercher">
                     <i class="bi bi-search"></i>
                 </button>
-                <a href="{{ route('admin.seances.index') }}"
-                    class="btn btn-outline-primary flex-fill d-flex align-items-center justify-content-center"
+                <a href="{{ route('admin.seances.index') }}" id="resetFilters"
+                    class="btn btn-outline-primary flex-fill d-flex align-items-center justify-content-center js-week-nav"
                     style="height: 50px;" title="Réinitialiser">
                     <i class="bi bi-arrow-clockwise"></i>
                 </a>
@@ -114,5 +114,27 @@
                     data.forEach(g => groupeSelect.innerHTML += `<option value="${g.id}">${g.code}</option>`);
                 });
         });
+
+        // Intercept Filter Form
+        const filterForm = document.querySelector('.form-card form');
+        if (filterForm) {
+            filterForm.addEventListener('submit', function(e) {
+                e.preventDefault();
+                const formData = new FormData(this);
+                const params = new URLSearchParams(formData);
+                const url = `${this.action}?${params.toString()}`;
+                
+                if (window.updateGrille) {
+                    window.updateGrille(url);
+                    // Update PDF export link too
+                    const pdfLink = document.getElementById('pdfExportLink');
+                    if (pdfLink) {
+                        const exportUrl = new URL('{{ route("admin.seances.export") }}', window.location.origin);
+                        params.forEach((v, k) => exportUrl.searchParams.set(k, v));
+                        pdfLink.setAttribute('href', exportUrl.toString());
+                    }
+                }
+            });
+        }
     </script>
 @endpush

@@ -5,13 +5,13 @@
     <h1 class="echo-title" data-text="Recherche">
         <span>Recherche</span>
     </h1>
-    <a href="{{ route('formateur.recherche') }}" class="btn btn-outline-primary">
+    <a href="{{ route('formateur.recherche') }}" class="btn btn-outline-primary js-week-nav">
         <i class="bi bi-arrow-clockwise me-2"></i>Réinitialiser
     </a>
 </div>
 
 <div class="form-card mb-5">
-    <form method="GET" action="{{ route('formateur.recherche') }}" class="row g-4 align-items-end">
+    <form method="GET" action="{{ route('formateur.recherche') }}" class="row g-4 align-items-end" id="formateurSearchForm">
         <div class="col-md-5">
             <div class="field-group">
                 <label class="form-label">Filière</label>
@@ -46,7 +46,7 @@
             <span class="text-uppercase fw-700" style="font-size: 11px; opacity: 0.5;">Groupe</span>
             <span class="badge" style="background: var(--primary); color: #fff; border-radius: 0; font-size: 11px; font-weight: 700;">{{ $groupes->firstWhere('id', request('groupe_id'))->code ?? '' }}</span>
         </div>
-        <a href="{{ route('admin.seances.export', request()->query()) }}" class="btn btn-outline-primary">
+        <a href="{{ route('admin.seances.export', request()->query()) }}" id="pdfExportLink" class="btn btn-outline-primary">
             <i class="bi bi-file-earmark-pdf me-2"></i>PDF
         </a>
     </div>
@@ -60,4 +60,51 @@
     <p class="text-uppercase fw-700 text-muted" style="font-size: 11px; letter-spacing: 0.15em;">Veuillez sélectionner un groupe pour afficher son planning.</p>
 </div>
 @endif
+@push('scripts')
+<script>
+    document.getElementById('filiere_sel')?.addEventListener('change', function () {
+        const filiereId = this.value;
+        const form = this.form;
+        fetch(`/groupes?filiere_id=${filiereId}`)
+            .then(r => r.json())
+            .then(data => {
+                const groupeSelect = form.querySelector('select[name="groupe_id"]');
+                groupeSelect.innerHTML = '<option value="">— Sélectionner un groupe —</option>';
+                data.forEach(g => groupeSelect.innerHTML += `<option value="${g.id}">${g.code}</option>`);
+                
+                // Re-init SwissSelect if exists
+                if (window.initSwissSelects) window.initSwissSelects();
+            });
+    });
+
+    const searchForm = document.getElementById('formateurSearchForm');
+    if (searchForm) {
+        searchForm.addEventListener('submit', function(e) {
+            e.preventDefault();
+            const formData = new FormData(this);
+            const params = new URLSearchParams(formData);
+            const url = `${this.action}?${params.toString()}`;
+            
+            if (window.updateGrille) {
+                window.updateGrille(url);
+                // Update PDF link
+                const pdfLink = document.getElementById('pdfExportLink');
+                if (pdfLink) {
+                    const exportUrl = new URL('{{ route("admin.seances.export") }}', window.location.origin);
+                    params.forEach((v, k) => exportUrl.searchParams.set(k, v));
+                    pdfLink.setAttribute('href', exportUrl.toString());
+                }
+            }
+        });
+
+        // Trigger submit on select change (as before but prevent reload)
+        searchForm.querySelectorAll('select').forEach(sel => {
+            sel.removeAttribute('onchange');
+            sel.addEventListener('change', () => {
+                searchForm.requestSubmit();
+            });
+        });
+    }
+</script>
+@endpush
 @endsection

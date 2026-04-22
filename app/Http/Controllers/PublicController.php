@@ -37,13 +37,19 @@ class PublicController extends Controller
         foreach ($jours as $i => $j) {
             $weekDates[$j] = $startOfWeek->copy()->addDays($i)->toDateString();
         }
-
         if ($request->filled('groupe_id')) {
             $seances = Seance::with(['formateur', 'salle', 'groupe'])
                 ->where('groupe_id', $request->groupe_id)
                 ->whereBetween('date', [$startOfWeek->toDateString(), $endOfWeek->toDateString()])
                 ->get()
                 ->groupBy(['jour', 'creneau']);
+        }
+
+        if ($request->ajax()) {
+            return view('partials.grille', compact(
+                'jours', 'creneaux', 'seances', 'request',
+                'startOfWeek', 'endOfWeek', 'weekDates', 'currentDate', 'groupes'
+            ));
         }
 
         return view('public.index', compact(

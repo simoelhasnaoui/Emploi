@@ -43,6 +43,13 @@ class DashboardController extends Controller
                 ->groupBy(['jour', 'creneau']);
         }
 
+        if ($request->ajax()) {
+            return view('partials.grille', compact(
+                'formateur', 'jours', 'creneaux', 'seances', 'request',
+                'startOfWeek', 'endOfWeek', 'weekDates', 'currentDate'
+            ));
+        }
+
         return view('formateur.dashboard', compact(
             'formateur', 'jours', 'creneaux', 'seances', 'request',
             'startOfWeek', 'endOfWeek', 'weekDates', 'currentDate'
@@ -82,6 +89,13 @@ class DashboardController extends Controller
                 ->whereBetween('date', [$startOfWeek->toDateString(), $endOfWeek->toDateString()])
                 ->get()
                 ->groupBy(['jour', 'creneau']);
+        }
+
+        if ($request->ajax()) {
+            return view('partials.grille', compact(
+                'filieres', 'groupes', 'jours', 'creneaux', 'seances', 'request',
+                'startOfWeek', 'endOfWeek', 'weekDates', 'currentDate'
+            ));
         }
 
         return view('formateur.recherche', compact(

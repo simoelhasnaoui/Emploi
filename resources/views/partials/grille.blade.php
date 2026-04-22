@@ -393,17 +393,17 @@
             }
         </style>
     @endonce
-
+<div id="grille-ajax-container">
     {{-- Navigation de la semaine --}}
     <div class="d-flex align-items-center justify-content-between mb-3 px-1">
         <div class="d-flex gap-2">
-            <a href="{{ request()->fullUrlWithQuery(['week' => $startOfWeek->copy()->subWeek()->toDateString()]) }}" class="btn btn-outline-primary btn-sm shadow-sm px-3">
+            <a href="{{ request()->fullUrlWithQuery(['week' => $startOfWeek->copy()->subWeek()->toDateString()]) }}" class="btn btn-outline-primary btn-sm shadow-sm px-3 js-week-nav">
                 <i class="bi bi-chevron-left me-1"></i>PRECÉDENT
             </a>
-            <a href="{{ request()->fullUrlWithQuery(['week' => Carbon\Carbon::now()->toDateString()]) }}" class="btn btn-outline-secondary btn-sm shadow-sm px-3">
+            <a href="{{ request()->fullUrlWithQuery(['week' => Carbon\Carbon::now()->toDateString()]) }}" class="btn btn-outline-secondary btn-sm shadow-sm px-3 js-week-nav">
                 AUJOURD'HUI
             </a>
-            <a href="{{ request()->fullUrlWithQuery(['week' => $startOfWeek->copy()->addWeek()->toDateString()]) }}" class="btn btn-outline-primary btn-sm shadow-sm px-3">
+            <a href="{{ request()->fullUrlWithQuery(['week' => $startOfWeek->copy()->addWeek()->toDateString()]) }}" class="btn btn-outline-primary btn-sm shadow-sm px-3 js-week-nav">
                 SUIVANT<i class="bi bi-chevron-right ms-1"></i>
             </a>
         </div>
@@ -520,6 +520,12 @@
 document.addEventListener('DOMContentLoaded', function() {
     try {
         console.log('[Timetable] Initializing interactive layers...');
+
+        window.__initTimetableLayers = function() {
+            console.log('[Timetable] (Re)initializing layers...');
+            initSortable();
+            // Re-bind any select change listeners if they were inside (though they are not here)
+        };
 
         window.showQuickAddModal = function(date, creneau) {
             const dateInput = document.getElementById('qa_date'); // I will add this ID to modals.blade.php
@@ -660,6 +666,71 @@ document.addEventListener('DOMContentLoaded', function() {
     }
 });
 
+/**
+ * Update the grid content via AJAX
+ */
+async function updateGrille(url, updateUrl = true) {
+    const container = document.getElementById('grille-ajax-container');
+    if (!container) return;
+
+    // Add loading state
+    container.style.opacity = '0.5';
+    container.style.pointerEvents = 'none';
+
+    try {
+        const response = await fetch(url, {
+            headers: { 'X-Requested-With': 'XMLHttpRequest' }
+        });
+        
+        if (!response.ok) throw new Error('Erreur lors du chargement de la grille.');
+        
+        const html = await response.text();
+        
+        // Update DOM
+        const temp = document.createElement('div');
+        temp.innerHTML = html;
+        const newContent = temp.querySelector('#grille-ajax-container');
+        
+        if (newContent) {
+            container.innerHTML = newContent.innerHTML;
+            
+            // Re-initialize Sortable and other layers
+            if (window.__initTimetableLayers) window.__initTimetableLayers();
+            
+            // Update URL if requested
+            if (updateUrl) {
+                history.pushState(null, '', url);
+            }
+
+            // Scroll to top of grid
+            container.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+    } catch (err) {
+        console.error('[AJAX Grille Error]', err);
+        if (window.showToast) window.showToast(err.message || 'Erreur de chargement', 'error');
+    } finally {
+        container.style.opacity = '1';
+        container.style.pointerEvents = 'auto';
+    }
+}
+
+// Global click listeners for navigation (Delegated)
+document.addEventListener('click', function(e) {
+    const navLink = e.target.closest('.js-week-nav');
+    if (navLink) {
+        e.preventDefault();
+        updateGrille(navLink.getAttribute('href'));
+    }
+});
+
+// Handle Back/Forward buttons
+window.addEventListener('popstate', function() {
+    updateGrille(window.location.href, false);
+});
+
+// Expose updateGrille globally
+window.updateGrille = updateGrille;
+
 async function handleMove(id, date, creneau, element, fromSlot) {
     try {
         const data = await window.fetchAjax(`/admin/seances/${id}/move`, {
@@ -698,7 +769,7 @@ function showConflictModal(id, jour, creneau, element, fromSlot, errors) {
 
     // Only cancel option remains
     document.getElementById('cancelConflictBtn').onclick = () => {
-        modal.hide();
+        if (modal) modal.hide();
         fromSlot.appendChild(element);
     };
 }
@@ -706,3 +777,4 @@ function showConflictModal(id, jour, creneau, element, fromSlot, errors) {
 @endpush
 @endif
 @endauth
+</div> {{-- End #grille-ajax-container --}}

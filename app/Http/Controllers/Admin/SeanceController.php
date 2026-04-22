@@ -52,11 +52,17 @@ class SeanceController extends Controller
             $query->where('formateur_id', $request->formateur_id);
         }
 
-        // Group by jour (day name) and creneau for the grid
         $seances = $query->get()->groupBy(['jour', 'creneau']);
 
         $groupeSelectionne = $request->groupe_id ? Groupe::find($request->groupe_id) : null;
         $formateurSelectionne = $request->formateur_id ? Formateur::find($request->formateur_id) : null;
+
+        if ($request->ajax()) {
+            return view('partials.grille', compact(
+                'jours', 'creneaux', 'seances', 'groupeSelectionne', 'formateurSelectionne', 'request',
+                'startOfWeek', 'endOfWeek', 'weekDates', 'currentDate', 'groupes', 'formateurs', 'salles'
+            ));
+        }
 
         return view('admin.seances.index', compact(
             'filieres', 'formateurs', 'groupes', 'salles', 'jours', 'creneaux', 
