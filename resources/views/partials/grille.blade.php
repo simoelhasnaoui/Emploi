@@ -293,18 +293,32 @@
                 background: rgba(245, 158, 11, 0.14);
             }
 
+            .drag-handle {
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                width: 24px;
+                height: 24px;
+                cursor: grab;
+                color: rgba(15, 23, 42, 0.2);
+                transition: all 0.2s ease;
+                border-radius: 4px;
+            }
+            .drag-handle:hover {
+                background: rgba(15, 23, 42, 0.05);
+                color: var(--primary);
+            }
+            .drag-handle:active {
+                cursor: grabbing;
+            }
+
             .weekly-grid .seance-card-inner.is-unlocked {
                 border-color: var(--primary) !important;
-                box-shadow: 0 0 0 3px rgba(52, 159, 186, 0.2), 0 8px 24px rgba(15, 23, 42, 0.08) !important;
-                transform: translateY(-5px) !important;
-                cursor: grabbing !important;
-                animation: pulse-unlocked 2s infinite;
+                box-shadow: 0 10px 25px -5px rgba(15, 23, 42, 0.1), 0 8px 10px -6px rgba(15, 23, 42, 0.1) !important;
+                transform: translateY(-2px);
             }
-            @keyframes pulse-unlocked {
-                0% { box-shadow: 0 0 0 0px rgba(52, 159, 186, 0.4); }
-                70% { box-shadow: 0 0 0 10px rgba(52, 159, 186, 0); }
-                100% { box-shadow: 0 0 0 0px rgba(52, 159, 186, 0); }
-            }
+
+            /* ── Empty Cells ── */
 
             /* ── Empty Cells ── */
             .weekly-grid .empty-cell {
@@ -461,7 +475,13 @@
                                                 <div class="details"><i class="bi bi-building-fill"></i>{{ $s->salle->code }}</div>
                                             </div>
 
-                                            <div class="card-footer-row d-flex justify-content-center"><span class="badge-type {{ $badgeClass }}">{{ $s->type_seance }}</span></div>
+                                            <div class="card-footer-row d-flex align-items-center justify-content-between w-100 mt-2 pt-2 border-top border-primary border-opacity-10">
+                                                @canany(['admin'])
+                                                    <div class="drag-handle" title="Tirer pour déplacer"><i class="bi bi-three-dots-vertical"></i></div>
+                                                @endcanany
+                                                <span class="badge-type {{ $badgeClass }}">{{ $s->type_seance }}</span>
+                                                <div style="width: 20px;"></div>
+                                            </div>
                                         </div>
                                     @endforeach
                                 @else
@@ -536,7 +556,7 @@ document.addEventListener('DOMContentLoaded', function() {
             });
         }
 
-        // Initialize Sortable with enhanced UX
+        // Initialize Sortable with dedicated Handle
         function initSortable() {
             if(typeof Sortable === 'undefined') return;
             document.querySelectorAll('.td-slot').forEach(cell => {
@@ -545,30 +565,21 @@ document.addEventListener('DOMContentLoaded', function() {
                     group: 'shared',
                     animation: 250,
                     easing: 'cubic-bezier(0.16, 1, 0.3, 1)',
+                    handle: '.drag-handle',
                     ghostClass: 'sortable-ghost',
                     dragClass: 'sortable-drag',
                     forceFallback: false,
-                    disabled: true, // Locked by default
                     onStart: function(evt) {
                         document.body.style.cursor = 'grabbing';
-                    },
-                    onMove: function (evt) {
-                        const targetHasCard = evt.to.querySelector('.draggable-card:not(.sortable-chosen):not(.sortable-ghost)');
-                        if (targetHasCard && evt.from !== evt.to) {
-                            return false; 
-                        }
+                        evt.item.classList.add('is-unlocked');
                     },
                     onEnd: function (evt) {
                         document.body.style.cursor = '';
+                        evt.item.classList.remove('is-unlocked');
 
                         const itemEl = evt.item;
                         const toContainer = evt.to;
                         const fromContainer = evt.from;
-                        
-                        // AUTO-LOCK after move
-                        this.option('disabled', true);
-                        itemEl.classList.remove('is-unlocked');
-
                         if (toContainer === fromContainer) return;
 
                         // Immediately hide the empty-cell in destination to prevent flash
@@ -587,19 +598,16 @@ document.addEventListener('DOMContentLoaded', function() {
         }
         initSortable();
 
-        // ── Robust Form Submission (Click-based) ──
+        // ── Robust Form Submission ──
         const qaSubmitBtn = document.getElementById('qaSubmitBtn');
         const qaForm = document.getElementById('quickAddForm');
         
         if (qaSubmitBtn && qaForm) {
             qaSubmitBtn.addEventListener('click', async function(e) {
                 e.preventDefault();
-                console.log('[QuickAdd] Click initiated');
-
                 const btn = this;
                 const originalHtml = btn.innerHTML;
                 
-                // Basic Validation Check
                 if (!qaForm.checkValidity()) {
                     qaForm.reportValidity();
                     return;
@@ -612,8 +620,6 @@ document.addEventListener('DOMContentLoaded', function() {
                     const formData = new FormData(qaForm);
                     const payload = Object.fromEntries(formData.entries());
                     delete payload._token;
-
-                    console.log('[QuickAdd] Sending payload:', payload);
 
                     const data = await window.fetchAjax('/admin/seances', {
                         method: 'POST',
@@ -640,6 +646,26 @@ document.addEventListener('DOMContentLoaded', function() {
     }
 });
 
+// Single Click -> EDIT MODAL (Instantly)
+document.addEventListener('click', async function(e) {
+    // 1. Week Navigation
+    const navLink = e.target.closest('.js-week-nav');
+    if (navLink) {
+        e.preventDefault();
+        updateGrille(navLink.getAttribute('href'));
+        return;
+    }
+
+    // 2. Card Interaction (Modal)
+    const card = e.target.closest('.seance-card-inner');
+    const handle = e.target.closest('.drag-handle');
+    
+    // Open modal only if clicking card but NOT the handle
+    if (card && !handle) {
+        showEditModal(card.dataset.seanceId);
+    }
+});
+
 /**
  * Update the grid content via AJAX
  */
@@ -647,7 +673,6 @@ async function updateGrille(url, updateUrl = true) {
     const container = document.getElementById('grille-ajax-container');
     if (!container) return;
 
-    // Add loading state
     container.style.opacity = '0.5';
     container.style.pointerEvents = 'none';
 
@@ -659,24 +684,14 @@ async function updateGrille(url, updateUrl = true) {
         if (!response.ok) throw new Error('Erreur lors du chargement de la grille.');
         
         const html = await response.text();
-        
-        // Update DOM
         const temp = document.createElement('div');
         temp.innerHTML = html;
         const newContent = temp.querySelector('#grille-ajax-container');
         
         if (newContent) {
             container.innerHTML = newContent.innerHTML;
-            
-            // Re-initialize Sortable and other layers
             if (window.__initTimetableLayers) window.__initTimetableLayers();
-            
-            // Update URL if requested
-            if (updateUrl) {
-                history.pushState(null, '', url);
-            }
-
-            // Scroll to top of grid
+            if (updateUrl) history.pushState(null, '', url);
             container.scrollIntoView({ behavior: 'smooth', block: 'start' });
         }
     } catch (err) {
@@ -688,56 +703,12 @@ async function updateGrille(url, updateUrl = true) {
     }
 }
 
-// Global click listeners for navigation & Interactivity (Delegated)
-document.addEventListener('click', async function(e) {
-    // 1. Week Navigation
-    const navLink = e.target.closest('.js-week-nav');
-    if (navLink) {
-        e.preventDefault();
-        updateGrille(navLink.getAttribute('href'));
-        return;
-    }
-
-    // 2. Single Click -> EDIT MODAL
-    const card = e.target.closest('.seance-card-inner');
-    // Important: check if it was not a drag or double-click initiation
-    if (card && !e.target.closest('.js-delete-seance')) {
-        // Prevent edit modal if it's currently being dragged (unlocked)
-        if (card.classList.contains('is-unlocked')) return;
-
-        // Use a small delay to distinguish from dblclick
-        if (card._clickTimer) {
-            clearTimeout(card._clickTimer);
-            card._clickTimer = null;
-            return; // It's a dblclick, handled separately
-        }
-
-        card._clickTimer = setTimeout(() => {
-            showEditModal(card.dataset.seanceId);
-            card._clickTimer = null;
-        }, 200);
     }
 });
 
-// Double Click -> UNLOCK FOR DRAG
+// Keep dblclick for those who release fast, just in case
 document.addEventListener('dblclick', function(e) {
-    const card = e.target.closest('.seance-card-inner');
-    if (card) {
-        const slot = card.closest('.td-slot');
-        if (slot && slot._sortable) {
-            slot._sortable.option('disabled', false);
-            card.classList.add('is-unlocked');
-            window.showToast('Session déverrouillée ! Vous pouvez maintenant la déplacer.', 'info');
-            
-            // Auto re-lock if user doesn't drag within 5 seconds?
-            // setTimeout(() => {
-            //    if (!card.classList.contains('sortable-chosen')) {
-            //        slot._sortable.option('disabled', true);
-            //        card.classList.remove('is-unlocked');
-            //    }
-            // }, 5000);
-        }
-    }
+    e.preventDefault();
 });
 
 /**
@@ -767,8 +738,23 @@ window.showEditModal = async function(id) {
         const typeEl = document.getElementById(typeId);
         if (typeEl) typeEl.checked = true;
 
-        const modal = new bootstrap.Modal(document.getElementById('editSeanceModal'));
+        const modalEl = document.getElementById('editSeanceModal');
+        const modal = bootstrap.Modal.getOrCreateInstance(modalEl);
         modal.show();
+        
+        // Ensure cleanup after close
+        modalEl.addEventListener('hidden.bs.modal', function () {
+            // Remove any potential stuck backdrops
+            const backdrops = document.querySelectorAll('.modal-backdrop');
+            backdrops.forEach(b => b.remove());
+            document.body.classList.remove('modal-open');
+            document.body.style.overflow = '';
+            document.body.style.paddingRight = '';
+            
+            // Also ensure our focus overlay is closed just in case
+            const overlay = document.querySelector('.drag-focus-overlay');
+            if (overlay) overlay.classList.remove('active');
+        }, { once: true });
     } catch (err) {
         window.showToast('Erreur lors du chargement des détails.', 'error');
     }
@@ -818,7 +804,8 @@ if (editSubmitBtn && editForm) {
 
             if (data.success) {
                 window.showToast('Séance mise à jour !');
-                bootstrap.Modal.getInstance(document.getElementById('editSeanceModal')).hide();
+                const modal = bootstrap.Modal.getInstance(document.getElementById('editSeanceModal'));
+                if (modal) modal.hide();
                 window.updateGrille(window.location.href, false);
             }
         } catch (err) {
@@ -842,7 +829,8 @@ if (editDeleteBtn) {
             const data = await window.fetchAjax(`/admin/seances/${id}`, { method: 'DELETE' });
             if (data.success) {
                 window.showToast('Séance supprimée.');
-                bootstrap.Modal.getInstance(document.getElementById('editSeanceModal')).hide();
+                const modal = bootstrap.Modal.getInstance(document.getElementById('editSeanceModal'));
+                if (modal) modal.hide();
                 window.updateGrille(window.location.href, false);
             }
         } catch (err) {
