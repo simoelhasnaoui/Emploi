@@ -179,9 +179,17 @@ class SeanceController extends Controller
         ]);
     }
 
-    public function destroy(Seance $seance)
+    public function destroy(Request $request, Seance $seance)
     {
         $seance->delete();
+
+        if ($request->ajax()) {
+            return response()->json([
+                'success' => true,
+                'message' => 'Séance supprimée avec succès.'
+            ]);
+        }
+
         return back()->with('success', 'Séance supprimée.');
     }
 

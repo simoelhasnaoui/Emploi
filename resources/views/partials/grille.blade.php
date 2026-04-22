@@ -484,14 +484,7 @@
                                                 <span class="badge-type {{ $badgeClass }}">{{ $s->type_seance }}</span>
 
                                                 @canany(['admin'])
-                                                    <form action="{{ route('admin.seances.destroy', $s) }}" method="POST"
-                                                        class="d-inline" onsubmit="return confirm('Supprimer cette séance ?')">
-                                                        @csrf @method('DELETE')
-                                                        <button type="submit" class="btn-delete-seance"
-                                                            title="Supprimer" aria-label="Supprimer">
-                                                            <i class="bi bi-trash3"></i>
-                                                        </button>
-                                                    </form>
+                                                    <button type="button" class="btn-delete-seance js-delete-seance" data-url="{{ route('admin.seances.destroy', $s) }}" title="Supprimer" aria-label="Supprimer"><i class="bi bi-trash3"></i></button>
                                                 @endcanany
                                             </div>
                                         </div>
@@ -715,11 +708,51 @@ async function updateGrille(url, updateUrl = true) {
 }
 
 // Global click listeners for navigation (Delegated)
-document.addEventListener('click', function(e) {
+document.addEventListener('click', async function(e) {
+    // 1. Week Navigation
     const navLink = e.target.closest('.js-week-nav');
     if (navLink) {
         e.preventDefault();
         updateGrille(navLink.getAttribute('href'));
+        return;
+    }
+
+    // 2. AJAX Deletion
+    const deleteBtn = e.target.closest('.js-delete-seance');
+    if (deleteBtn) {
+        e.preventDefault();
+        e.stopPropagation();
+
+        if (!confirm('Êtes-vous sûr de vouloir supprimer cette séance ?')) return;
+
+        const url = deleteBtn.dataset.url;
+        const card = deleteBtn.closest('.seance-card-inner');
+
+        deleteBtn.disabled = true;
+        deleteBtn.innerHTML = '<span class="spinner-border spinner-border-sm"></span>';
+
+        try {
+            const data = await window.fetchAjax(url, { method: 'DELETE' });
+            
+            if (data.success) {
+                // Animate removal
+                card.style.transition = 'all 0.4s cubic-bezier(0.4, 0, 0.2, 1)';
+                card.style.opacity = '0';
+                card.style.transform = 'scale(0.9) translateY(10px)';
+                
+                setTimeout(() => {
+                    card.remove();
+                    window.showToast(data.message || 'Séance supprimée.');
+                    // Optional: refresh grid to ensure everything is synced
+                    // window.updateGrille(window.location.href, false);
+                }, 400);
+            }
+        } catch (err) {
+            console.error('[Delete AJAX Error]', err);
+            window.showToast(err.message || 'Erreur lors de la suppression.', 'error');
+            deleteBtn.disabled = false;
+            deleteBtn.innerHTML = '<i class="bi bi-trash3"></i>';
+        }
     }
 });
 
