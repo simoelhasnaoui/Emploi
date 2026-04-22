@@ -5,62 +5,106 @@
     <title>{{ $titre }}</title>
     <style>
         @page { size: A4 landscape; margin: 8mm; }
-        body { font-family: DejaVu Sans, Arial, sans-serif; font-size: 9px; color: #111; }
+        body { font-family: DejaVu Sans, Arial, sans-serif; font-size: 9px; color: #000; margin: 0; padding: 0; }
 
-        /* Keep everything on one page */
-        .page { position: relative; height: 100%; }
-        .note { position: fixed; left: 8mm; right: 8mm; bottom: 26mm; margin: 0; }
-        .footer-row { position: fixed; left: 8mm; right: 8mm; bottom: 8mm; margin: 0; }
-        .edt { margin-bottom: 30mm; }
+        .page { position: relative; width: 100%; }
 
-        .header-table { width: 100%; border-collapse: collapse; }
-        .header-table td { border: 2px solid #111; vertical-align: middle; padding: 6px; }
-        .logo { width: 90px; height: 52px; }
+        /* Header Table */
+        .header-table { width: 100%; border-collapse: collapse; margin-bottom: 5px; }
+        .header-table td { border: 1.5pt solid #000; vertical-align: middle; padding: 4px; }
+        .logo { max-width: 80px; max-height: 50px; }
         .header-center { text-align: center; }
-        /* utf8Glyphs() outputs a left-to-right visual stream for PDF engines without Arabic shaping */
         .header-center .ar {
             font-size: 16px;
-            font-weight: 700;
+            font-weight: bold;
             direction: ltr;
             unicode-bidi: embed;
-            font-family: DejaVu Sans, sans-serif;
-            letter-spacing: 0;
-            word-spacing: 0;
+            margin-bottom: 2px;
         }
-        .header-center .fr { font-size: 12px; font-weight: 700; margin-top: 2px; }
+        .header-center .fr { font-size: 11px; font-weight: bold; line-height: 1.1; }
 
-        .title { margin: 6px 0 2px; text-align: center; font-size: 16px; font-weight: 700; color: #1f6fb0; }
-        .subrow { width: 100%; border-collapse: collapse; margin-bottom: 6px; }
-        .subrow td { padding: 2px 0; font-size: 10px; }
-        .subrow .left { width: 30%; font-weight: 700; }
-        .subrow .mid  { width: 45%; text-align: center; }
-        .subrow .right{ width: 25%; text-align: right; }
-        .badge { display: inline-block; border: 1px solid #111; padding: 2px 8px; font-weight: 700; }
-        .date { color: #d11; font-weight: 700; }
-        .year-box { display: inline-block; border: 1px solid #111; }
-        .year-box .lbl { background: #cfe0ef; padding: 4px 10px; font-weight: 700; text-align: center; font-size: 9px; }
-        .year-box .val { padding: 4px 10px; text-align: center; font-weight: 700; }
+        .big-title { 
+            text-align: center; 
+            font-size: 18px; 
+            font-weight: bold; 
+            color: #2b78bc; 
+            margin: 5px 0; 
+            text-decoration: none;
+        }
 
-        .edt { width: 100%; border-collapse: collapse; table-layout: fixed; }
-        .edt th, .edt td { border: 1px solid #111; page-break-inside: avoid; }
-        .edt { page-break-inside: avoid; }
-        .edt thead { page-break-inside: avoid; }
-        .edt tr { page-break-inside: avoid; }
-        .edt thead th { background: #d9d9d9; font-weight: 700; text-align: center; padding: 5px 3px; font-size: 9px; }
-        .edt .corner { width: 70px; text-align: center; }
-        .edt .jour { width: 70px; background: #d9d9d9; font-weight: 700; text-transform: uppercase; text-align: center; padding: 6px 3px; font-size: 9px; }
-        .edt td { height: 46px; vertical-align: middle; text-align: center; padding: 4px 5px; overflow: hidden; }
-        .slot { border-left-width: 3px !important; }
+        /* Info Block */
+        .info-table { width: 100%; border-collapse: collapse; margin-bottom: 8px; }
+        .info-table td { vertical-align: top; font-size: 10px; padding: 2px 0; }
+        .label { font-weight: bold; }
+        .box { border: 1px solid #000; padding: 2px 6px; display: inline-block; font-weight: bold; min-width: 120px; text-align: center; }
+        
+        .year-card { border: 1.5pt solid #000; width: 140px; }
+        .year-card .head { background: #d9d9d9; border-bottom: 1.5pt solid #000; font-weight: bold; text-align: center; padding: 3px; font-size: 9px; }
+        .year-card .body { padding: 4px; text-align: center; font-weight: bold; font-size: 11px; }
 
-        .cell { font-size: 8px; line-height: 1.15; }
-        .cell .mat { font-weight: 700; margin-bottom: 3px; }
-        .cell .lab { font-weight: 700; }
-        .cell .mut { font-weight: 700; }
+        /* The Grid */
+        .edt { width: 100%; border-collapse: collapse; table-layout: fixed; border: 2pt solid #000; }
+        .edt th, .edt td { border: 1pt solid #000; }
+        
+        /* Diagonal Corner Cell */
+        .corner {
+            position: relative;
+            background: #d9d9d9 linear-gradient(to top right, transparent calc(50% - 0.5pt), #000 50%, transparent calc(50% + 0.5pt)) no-repeat;
+            width: 90px;
+            height: 40px;
+        }
+        .corner .top-text { position: absolute; top: 5px; right: 8px; font-weight: bold; font-size: 9px; }
+        .corner .bot-text { position: absolute; bottom: 5px; left: 8px; font-weight: bold; font-size: 9px; }
 
-        .note { font-size: 9px; font-weight: 700; }
-        .footer-row { width: 100%; }
-        .footer-row td { font-size: 9px; vertical-align: top; }
-        .stamp { width: 90px; height: 90px; border: 1px solid #111; border-radius: 50%; text-align: center; line-height: 90px; font-size: 9px; color: #1f6fb0; }
+        .edt thead th { background: #d9d9d9; font-weight: bold; text-align: center; height: 35px; }
+        .edt .slot-header { font-size: 10px; }
+        
+        /* Thick Dividers */
+        .thick-sep { border-right: 3.5pt double #000 !important; }
+        
+        .edt .day-col { background: #d9d9d9; font-weight: bold; text-align: center; width: 90px; text-transform: uppercase; }
+        .edt td { height: 50px; vertical-align: middle; text-align: center; padding: 3px; }
+
+        .cell-content { font-size: 8.5px; line-height: 1.3; }
+        .cell-content .bold { font-weight: bold; }
+        .cell-content .blue { color: #2b78bc; }
+
+        /* Footer */
+        .footer-note { font-size: 10px; font-weight: bold; margin-top: 5px; }
+        
+        .footer-table { width: 100%; margin-top: 15px; }
+        .footer-table td { vertical-align: top; }
+        .signature { font-weight: bold; font-size: 11px; line-height: 1.5; }
+        
+        .seal-container { text-align: right; }
+        .seal {
+            display: inline-block;
+            width: 90px;
+            height: 90px;
+            border: 2pt solid #2b78bc;
+            border-radius: 50%;
+            position: relative;
+        }
+        .seal-content {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            color: #2b78bc;
+            text-align: center;
+            font-size: 10px;
+            font-weight: bold;
+            line-height: 1.2;
+        }
+        .seal::before {
+            content: "★";
+            position: absolute;
+            bottom: 5px;
+            left: 50%;
+            transform: translateX(-50%);
+            color: #2b78bc;
+            font-size: 12px;
+        }
     </style>
 </head>
 <body>
@@ -70,67 +114,61 @@
 
     $groupCode = null;
     if (preg_match('/Groupe\\s+(.+)$/u', $titre, $m)) $groupCode = trim($m[1]);
-    $year = now()->format('Y') . '/' . now()->addYear()->format('Y');
-    $cmcLogoPath = public_path('images/Logo-CMC.jpg');
-    $ofpptLogoPath = public_path('images/ofppt.jpg');
-    $hasLogos = is_file($cmcLogoPath) && is_file($ofpptLogoPath);
+    if (!$groupCode && isset($request->groupe_id)) {
+        $g = \App\Models\Groupe::find($request->groupe_id);
+        $groupCode = $g ? $g->code : '';
+    }
 
+    $year = now()->format('Y') . '/' . now()->addYear()->format('Y');
+    
+    // Attempt to use PNGs if they exist, otherwise JPGs
+    $cmcLogo = is_file(public_path('images/Logo-CMC.png')) ? public_path('images/Logo-CMC.png') : public_path('images/Logo-CMC.jpg');
+    $ofpptLogo = is_file(public_path('images/ofppt.png')) ? public_path('images/ofppt.png') : public_path('images/ofppt.jpg');
+    
     $ar = new Arabic();
     $arOfficeTitle = $ar->utf8Glyphs('مكتب التكوين المهني و إنعاش الشغل', 200, true, true);
+    $dateRed = $startOfWeek ? $startOfWeek->format('d/m/Y') : now()->format('d/m/Y');
 @endphp
 
     <table class="header-table">
         <tr>
             <td style="width: 20%; text-align:center;">
-                @if($hasLogos)
-                    <img class="logo" src="{{ $cmcLogoPath }}" alt="Logo CMC">
-                @else
-                    <div style="font-weight:700; font-size:12px;">CMC</div>
-                @endif
+                <img class="logo" src="{{ $cmcLogo }}" alt="CMC">
             </td>
             <td style="width: 60%;" class="header-center">
                 <div class="ar">{{ $arOfficeTitle }}</div>
                 <div class="fr">Office de la formation professionnelle et<br>de la promotion du travail</div>
             </td>
             <td style="width: 20%; text-align:center;">
-                @if($hasLogos)
-                    <img class="logo" src="{{ $ofpptLogoPath }}" alt="Logo OFPPT">
-                @else
-                    <div style="font-weight:700; font-size:12px;">OFPPT</div>
-                @endif
+                <img class="logo" src="{{ $ofpptLogo }}" alt="OFPPT">
             </td>
         </tr>
     </table>
 
-    <div class="title">Emplois du Temps du Groupe</div>
+    <div class="big-title">Emplois du Temps du Groupe</div>
 
-    <table class="subrow">
+    <table class="info-table">
         <tr>
-            <td class="left">
-                DRRK / CMC RABAT<br>
-                PÔLE<br>
-                GROUPE
+            <td style="width: 33%;">
+                <div class="label">DRRSK / CMC RABAT</div>
+                <div class="label">PÔLE : DIGITAL & IA</div>
+                <div style="margin-top: 4px;">
+                    <span class="label">GROUPE : </span>
+                    <span class="box">{{ mb_strtoupper($groupCode, 'UTF-8') }}</span>
+                </div>
             </td>
-            <td class="right">
-                <div class="date">{{ now()->format('d/m/Y') }}</div>
-                @if(isset($startOfWeek) && isset($endOfWeek))
-                    <div style="font-weight: 700; color: #1f6fb0; margin-top: 3px;">
-                        Semaine du {{ $startOfWeek->translatedFormat('d F') }} au {{ $endOfWeek->translatedFormat('d F Y') }}
-                    </div>
-                @endif
+            <td style="width: 34%; text-align: center;">
+                <div style="color: #d11; font-weight: bold; font-size: 12px; margin-bottom: 8px;">{{ $dateRed }}</div>
+                <div style="border-bottom: 1.5pt solid #000; display: inline-block; padding: 0 20px;">
+                    <span class="label">Masse Horaire Hebdomadaire : </span>
+                    <span class="label" style="font-size: 11px;">35 Heures</span>
+                </div>
             </td>
-        </tr>
-        <tr>
-            <td class="left"></td>
-            <td class="mid">
-                <span class="badge" style="min-width: 360px; text-align:center;">Masse&nbsp;&nbsp;Horaire&nbsp;Hebdomadaire</span>
-                <span style="font-weight:700; margin-left:10px;">35 Heures</span>
-            </td>
-            <td class="right">
-                <span class="year-box">
-                    <div class="lbl">ANNEE DE FORMATION</div>
-                    <div class="val">{{ $year }}</div>
-                </span>
+            <td style="width: 33%; text-align: right;">
+                <table align="right" class="year-card">
+                    <tr><td class="head">ANNEE DE FORMATION</td></tr>
+                    <tr><td class="body">{{ $year }}</td></tr>
+                </table>
             </td>
         </tr>
     </table>
@@ -139,12 +177,12 @@
         <thead>
             <tr>
                 <th class="corner">
-                    <div style="font-size:9px;">Séance</div>
-                    <div style="font-size:9px;">Jours</div>
+                    <span class="top-text">Séance</span>
+                    <span class="bot-text">Jours</span>
                 </th>
-                @foreach($creneaux as $num => $h)
-                    <th class="slot">
-                        {{ $h['debut'] }} -------> {{ $h['fin'] }}
+                @foreach($creneaux as $index => $h)
+                    <th class="slot-header {{ $loop->index < count($creneaux) - 1 ? 'thick-sep' : '' }}">
+                        {{ $h['debut'] }} ------> {{ $h['fin'] }}
                     </th>
                 @endforeach
             </tr>
@@ -152,19 +190,15 @@
         <tbody>
             @foreach($jours as $jour)
                 <tr>
-                    <td class="jour">{{ mb_strtoupper($jour, 'UTF-8') }}</td>
-                    @foreach($creneaux as $num => $h)
-                        <td class="slot">
-                            @if(isset($seances[$jour][$num]) && count($seances[$jour][$num]))
-                                @php $s = $seances[$jour][$num]->first(); @endphp
-                                <div class="cell">
-                                    <div class="mat">{{ $s->matiere }}</div>
-                                    @isset($s->formateur)
-                                        <div><span class="lab">FORMATEUR :</span> <span class="mut">{{ mb_strtoupper($s->formateur->prenom.' '.$s->formateur->nom, 'UTF-8') }}</span></div>
-                                    @endisset
-                                    @isset($s->salle)
-                                        <div><span class="lab">SALLE :</span> <span class="mut">{{ mb_strtoupper($s->salle->code, 'UTF-8') }}</span></div>
-                                    @endisset
+                    <td class="day-col">{{ mb_strtoupper($jour, 'UTF-8') }}</td>
+                    @foreach($creneaux as $index => $h)
+                        <td class="{{ $loop->index < count($creneaux) - 1 ? 'thick-sep' : '' }}">
+                            @if(isset($seances[$jour][$index]) && count($seances[$jour][$index]))
+                                @php $s = $seances[$jour][$index]->first(); @endphp
+                                <div class="cell-content">
+                                    <div class="bold" style="font-size: 10px; margin-bottom: 2px;">{{ mb_strtoupper($s->matiere, 'UTF-8') }}</div>
+                                    <div><span class="bold">FORMATEUR :</span> {{ mb_strtoupper($s->formateur->prenom ?? '', 'UTF-8') }} {{ mb_strtoupper($s->formateur->nom ?? '', 'UTF-8') }}</div>
+                                    <div><span class="bold">SALLE :</span> {{ mb_strtoupper($s->salle->code ?? '', 'UTF-8') }}</div>
                                 </div>
                             @endif
                         </td>
@@ -174,18 +208,22 @@
         </tbody>
     </table>
 
-    <div class="note">N.B/ Le présent emploi du temps peut subir un changement, si nécessaire par la direction de l'établissement.</div>
+    <div class="footer-note">N.B/ Le présent emploi du temps peut subir un changement, si nécessaire par la direction de l'établissement.</div>
 
-    <table class="footer-row">
+    <table class="footer-table">
         <tr>
-            <td style="width: 55%;"></td>
-            <td style="width: 30%; font-weight:700;">
-                <div>La Direction:</div>
-                <div>Fait à Tamensna</div>
-                <div>{{ now()->format('d/m/Y') }}</div>
+            <td style="width: 50%;"></td>
+            <td style="width: 35%;" class="signature">
+                <div style="text-decoration: underline;">La Direction:</div>
+                <div>Fait à Tamesna</div>
+                <div>Le : {{ now()->format('d/m/Y') }}</div>
             </td>
-            <td style="width: 15%; text-align:right;">
-                <div class="stamp">Cachet</div>
+            <td style="width: 15%;" class="seal-container">
+                <div class="seal">
+                    <div class="seal-content">
+                        Direction<br>Pédagogique<br><span style="font-size: 8px;">Cité des Métiers</span>
+                    </div>
+                </div>
             </td>
         </tr>
     </table>
