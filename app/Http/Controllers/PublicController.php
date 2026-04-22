@@ -7,6 +7,7 @@ use App\Models\Groupe;
 use App\Models\Seance;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
+use Carbon\Carbon;
 
 class PublicController extends Controller
 {
@@ -21,14 +22,34 @@ class PublicController extends Controller
         $creneaux = Seance::$creneaux;
         $seances  = collect();
 
+        // Week Navigation Logic
+        $date = $request->query('week', Carbon::now()->toDateString());
+        try {
+            $currentDate = Carbon::parse($date);
+        } catch (\Exception $e) {
+            $currentDate = Carbon::now();
+        }
+        
+        $startOfWeek = $currentDate->copy()->startOfWeek(Carbon::MONDAY);
+        $endOfWeek = $startOfWeek->copy()->addDays(5); // Saturday
+
+        $weekDates = [];
+        foreach ($jours as $i => $j) {
+            $weekDates[$j] = $startOfWeek->copy()->addDays($i)->toDateString();
+        }
+
         if ($request->filled('groupe_id')) {
             $seances = Seance::with(['formateur', 'salle', 'groupe'])
                 ->where('groupe_id', $request->groupe_id)
+                ->whereBetween('date', [$startOfWeek->toDateString(), $endOfWeek->toDateString()])
                 ->get()
                 ->groupBy(['jour', 'creneau']);
         }
 
-        return view('public.index', compact('filieres', 'groupes', 'jours', 'creneaux', 'seances', 'request'));
+        return view('public.index', compact(
+            'filieres', 'groupes', 'jours', 'creneaux', 'seances', 'request',
+            'startOfWeek', 'endOfWeek', 'weekDates', 'currentDate'
+        ));
     }
 
     public function getGroupes(Request $request)
@@ -50,19 +71,30 @@ class PublicController extends Controller
         $jours    = Seance::$jours;
         $creneaux = Seance::$creneaux;
 
+        // Week logic for PDF
+        $date = $request->query('week', Carbon::now()->toDateString());
+        try {
+            $currentDate = Carbon::parse($date);
+        } catch (\Exception $e) {
+            $currentDate = Carbon::now();
+        }
+        $startOfWeek = $currentDate->copy()->startOfWeek(Carbon::MONDAY);
+        $endOfWeek = $startOfWeek->copy()->addDays(5);
+
         $groupe = Groupe::with('filiere')->findOrFail($request->groupe_id);
 
         $seances = Seance::with(['groupe.filiere', 'formateur', 'salle'])
             ->where('groupe_id', $groupe->id)
+            ->whereBetween('date', [$startOfWeek->toDateString(), $endOfWeek->toDateString()])
             ->get()
             ->groupBy(['jour', 'creneau']);
 
         $titre = 'Emploi du Temps — Groupe ' . $groupe->code;
 
-        $pdf = Pdf::loadView('admin.seances.pdf', compact('jours', 'creneaux', 'seances', 'titre'))
+        $pdf = Pdf::loadView('admin.seances.pdf', compact('jours', 'creneaux', 'seances', 'titre', 'startOfWeek', 'endOfWeek'))
             ->setOption('isRemoteEnabled', true)
             ->setPaper('a4', 'landscape');
 
-        return $pdf->download('emploi_du_temps_' . $groupe->code . '.pdf');
+        return $pdf->download('emploi_' . $groupe->code . '_' . $startOfWeek->format('Y-W') . '.pdf');
     }
 }

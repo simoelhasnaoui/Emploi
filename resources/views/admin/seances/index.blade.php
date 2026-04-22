@@ -88,7 +88,7 @@
                 @endif
             </div>
             <div class="text-muted text-uppercase fw-700" style="font-size: 10px; letter-spacing: 1px;">
-                {{ now()->translatedFormat('l d F Y') }}
+                Semaine de {{ $startOfWeek->translatedFormat('d F') }} au {{ $endOfWeek->translatedFormat('d F Y') }}
             </div>
         </div>
 

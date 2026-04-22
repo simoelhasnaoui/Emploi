@@ -9,7 +9,11 @@ class Seance extends Model
 {
     protected $fillable = [
         'groupe_id', 'formateur_id', 'salle_id',
-        'matiere', 'jour', 'creneau', 'type_seance'
+        'matiere', 'jour', 'creneau', 'type_seance', 'date'
+    ];
+
+    protected $casts = [
+        'date' => 'date',
     ];
 
     // Heures fixes des créneaux

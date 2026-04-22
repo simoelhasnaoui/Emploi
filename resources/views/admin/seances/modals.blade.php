@@ -11,7 +11,7 @@
             </div>
             <div class="modal-body p-4">
                 <form id="quickAddForm">
-                    <input type="hidden" name="jour" id="qa_jour">
+                    <input type="hidden" name="date" id="qa_date">
                     <input type="hidden" name="creneau" id="qa_creneau">
                     
                     <div class="mb-3">

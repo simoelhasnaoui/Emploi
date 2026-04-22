@@ -394,13 +394,52 @@
         </style>
     @endonce
 
+    {{-- Navigation de la semaine --}}
+    <div class="d-flex align-items-center justify-content-between mb-3 px-1">
+        <div class="d-flex gap-2">
+            <a href="{{ request()->fullUrlWithQuery(['week' => $startOfWeek->copy()->subWeek()->toDateString()]) }}" class="btn btn-outline-primary btn-sm shadow-sm px-3">
+                <i class="bi bi-chevron-left me-1"></i>PRECÉDENT
+            </a>
+            <a href="{{ request()->fullUrlWithQuery(['week' => Carbon\Carbon::now()->toDateString()]) }}" class="btn btn-outline-secondary btn-sm shadow-sm px-3">
+                AUJOURD'HUI
+            </a>
+            <a href="{{ request()->fullUrlWithQuery(['week' => $startOfWeek->copy()->addWeek()->toDateString()]) }}" class="btn btn-outline-primary btn-sm shadow-sm px-3">
+                SUIVANT<i class="bi bi-chevron-right ms-1"></i>
+            </a>
+        </div>
+        <div class="text-center">
+            <div class="fw-700 text-uppercase text-primary small mb-0" style="letter-spacing: 2px; font-family: 'Clash Display';"> Semaine du </div>
+            <div class="fw-800 h5 mb-0" style="font-family: 'Clash Display';">
+                {{ $startOfWeek->translatedFormat('d F') }} — {{ $endOfWeek->translatedFormat('d F Y') }}
+            </div>
+        </div>
+        <div class="d-none d-md-block">
+            <span class="badge bg-light text-primary border border-primary border-opacity-10 py-2 px-3 fw-700" style="letter-spacing: 1px;">
+                <i class="bi bi-calendar3 me-2"></i>S{{ $startOfWeek->weekOfYear }}
+            </span>
+        </div>
+    </div>
+
     <div class="weekly-grid-wrap">
         <table class="weekly-grid">
             <thead>
                 <tr>
-                    <th>Créneau / Jour</th>
+                    <th style="width: 130px;">Jour / Date</th>
                     @foreach($jours as $jour)
-                        <th class="{{ $jour === now()->locale('fr')->isoFormat('dddd') ? 'today-col' : '' }}">{{ $jour }}</th>
+                        @php 
+                            $dateStr = $weekDates[$jour] ?? null;
+                            $isToday = $dateStr === Carbon\Carbon::now()->toDateString();
+                        @endphp
+                        <th class="{{ $isToday ? 'today-col' : '' }}">
+                            <div class="d-flex flex-column align-items-center">
+                                <span class="mb-1">{{ $jour }}</span>
+                                @if($dateStr)
+                                    <span class="small opacity-50 fw-600" style="font-size: 9px; letter-spacing: 0.5px;">
+                                        {{ Carbon\Carbon::parse($dateStr)->translatedFormat('d M') }}
+                                    </span>
+                                @endif
+                            </div>
+                        </th>
                     @endforeach
                 </tr>
             </thead>
@@ -412,7 +451,14 @@
                             <span class="weekly-grid__slot-time">{{ $horaire['debut'] }} — {{ $horaire['fin'] }}</span>
                         </td>
                         @foreach($jours as $jour)
-                            <td class="td-slot {{ $jour === now()->locale('fr')->isoFormat('dddd') ? 'today-col' : '' }}" data-jour="{{ $jour }}" data-creneau="{{ $num }}">
+                            @php 
+                                $dateStr = $weekDates[$jour] ?? null;
+                                $isToday = $dateStr === Carbon\Carbon::now()->toDateString();
+                            @endphp
+                            <td class="td-slot {{ $isToday ? 'today-col' : '' }}" 
+                                data-jour="{{ $jour }}" 
+                                data-date="{{ $dateStr }}"
+                                data-creneau="{{ $num }}">
                                 @if(isset($seances[$jour][$num]) && count($seances[$jour][$num]) > 0)
                                     @foreach($seances[$jour][$num] as $s)
                                         @php
@@ -451,9 +497,13 @@
                                         </div>
                                     @endforeach
                                 @else
-                                    <div class="empty-cell" onclick="window.__openQuickAdd && window.__openQuickAdd('{{ $jour }}', {{ $num }})">
-                                        <i class="bi bi-plus-lg"></i>
-                                    </div>
+                                    {{-- Lien pour ajouter une séance si vide (Admin only via showModal) --}}
+                                    @if(auth()->user()->isAdmin())
+                                        <div class="empty-cell" onclick="showQuickAddModal('{{ $dateStr }}', '{{ $num }}')">
+                                            <div class="empty-cell-icon"><i class="bi bi-plus-lg"></i></div>
+                                            <div class="empty-cell-text">Libre</div>
+                                        </div>
+                                    @endif
                                 @endif
                             </td>
                         @endforeach
@@ -471,10 +521,10 @@ document.addEventListener('DOMContentLoaded', function() {
     try {
         console.log('[Timetable] Initializing interactive layers...');
 
-        window.__openQuickAdd = function(jour, creneau) {
-            const jourInput = document.getElementById('qa_jour');
+        window.showQuickAddModal = function(date, creneau) {
+            const dateInput = document.getElementById('qa_date'); // I will add this ID to modals.blade.php
             const creneauInput = document.getElementById('qa_creneau');
-            if (jourInput) jourInput.value = jour;
+            if (dateInput) dateInput.value = date;
             if (creneauInput) creneauInput.value = creneau;
             
             const modalEl = document.getElementById('quickAddModal');
@@ -483,6 +533,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 modal.show();
             }
         };
+        window.__openQuickAdd = window.showQuickAddModal;
 
         const qaGroupeSelect = document.getElementById('qa_groupe');
         const qaMatiereSelect = document.getElementById('qa_matiere');
@@ -545,10 +596,10 @@ document.addEventListener('DOMContentLoaded', function() {
                         if (destEmpty) destEmpty.remove();
 
                         const seanceId = itemEl.dataset.seanceId;
-                        const toJour = toContainer.dataset.jour;
+                        const toDate = toContainer.dataset.date;
                         const toCreneau = toContainer.dataset.creneau;
-                        if (seanceId && toJour && toCreneau) {
-                            handleMove(seanceId, toJour, toCreneau, itemEl, fromContainer, false);
+                        if (seanceId && toDate && toCreneau) {
+                            handleMove(seanceId, toDate, toCreneau, itemEl, fromContainer, false);
                         }
                     }
                 });
@@ -609,11 +660,11 @@ document.addEventListener('DOMContentLoaded', function() {
     }
 });
 
-async function handleMove(id, jour, creneau, element, fromSlot) {
+async function handleMove(id, date, creneau, element, fromSlot) {
     try {
         const data = await window.fetchAjax(`/admin/seances/${id}/move`, {
             method: 'PATCH',
-            body: JSON.stringify({ jour, creneau: parseInt(creneau) })
+            body: JSON.stringify({ date, creneau: parseInt(creneau) })
         });
 
         if (data.success) {
@@ -625,8 +676,8 @@ async function handleMove(id, jour, creneau, element, fromSlot) {
             if (!fromSlot.querySelector('.draggable-card')) {
                 const em = document.createElement('div');
                 em.className = 'empty-cell';
-                em.innerHTML = '<i class="bi bi-plus-lg"></i>';
-                em.onclick = () => window.__openQuickAdd(fromSlot.dataset.jour, fromSlot.dataset.creneau);
+                em.innerHTML = '<div class="empty-cell-icon"><i class="bi bi-plus-lg"></i></div><div class="empty-cell-text">Libre</div>';
+                em.onclick = () => window.showQuickAddModal(fromSlot.dataset.date, fromSlot.dataset.creneau);
                 fromSlot.appendChild(em);
             }
         }

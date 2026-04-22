@@ -8,8 +8,10 @@ use App\Models\Formateur;
 use App\Models\Groupe;
 use App\Models\Salle;
 use App\Models\Seance;
+use App\Models\Module;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
+use Carbon\Carbon;
 
 class SeanceController extends Controller
 {
@@ -22,8 +24,27 @@ class SeanceController extends Controller
         $jours = Seance::$jours;
         $creneaux = Seance::$creneaux;
 
-        // Filtre
-        $query = Seance::with(['groupe.filiere', 'formateur', 'salle']);
+        // Week Navigation Logic
+        $date = $request->query('week', Carbon::now()->toDateString());
+        try {
+            $currentDate = Carbon::parse($date);
+        } catch (\Exception $e) {
+            $currentDate = Carbon::now();
+        }
+        
+        $startOfWeek = $currentDate->copy()->startOfWeek(Carbon::MONDAY);
+        $endOfWeek = $startOfWeek->copy()->addDays(5); // Saturday
+
+        // Generate map of DayName => DateString
+        $weekDates = [];
+        foreach ($jours as $i => $j) {
+            $weekDates[$j] = $startOfWeek->copy()->addDays($i)->toDateString();
+        }
+
+        // Filter by week dates
+        $query = Seance::with(['groupe.filiere', 'formateur', 'salle'])
+            ->whereBetween('date', [$startOfWeek->toDateString(), $endOfWeek->toDateString()]);
+
         if ($request->filled('groupe_id')) {
             $query->where('groupe_id', $request->groupe_id);
         }
@@ -31,22 +52,16 @@ class SeanceController extends Controller
             $query->where('formateur_id', $request->formateur_id);
         }
 
+        // Group by jour (day name) and creneau for the grid
         $seances = $query->get()->groupBy(['jour', 'creneau']);
 
         $groupeSelectionne = $request->groupe_id ? Groupe::find($request->groupe_id) : null;
         $formateurSelectionne = $request->formateur_id ? Formateur::find($request->formateur_id) : null;
 
         return view('admin.seances.index', compact(
-            'filieres',
-            'formateurs',
-            'groupes',
-            'salles',
-            'jours',
-            'creneaux',
-            'seances',
-            'groupeSelectionne',
-            'formateurSelectionne',
-            'request'
+            'filieres', 'formateurs', 'groupes', 'salles', 'jours', 'creneaux', 
+            'seances', 'groupeSelectionne', 'formateurSelectionne', 'request',
+            'startOfWeek', 'endOfWeek', 'weekDates', 'currentDate'
         ));
     }
 
@@ -69,17 +84,29 @@ class SeanceController extends Controller
             'formateur_id' => 'required|exists:formateurs,id',
             'salle_id' => 'required|exists:salles,id',
             'matiere' => 'required|string|max:255',
-            'jour' => 'required|in:' . implode(',', Seance::$jours),
+            'date' => 'required|date',
             'creneau' => 'required|integer|between:1,4',
             'type_seance' => 'required|in:Cours,TP,TD',
         ]);
+
+        // Derive 'jour' from date for backward compatibility in grouping
+        $carbonDate = Carbon::parse($request->date);
+        $joursFr = [
+            'Monday' => 'Lundi', 'Tuesday' => 'Mardi', 'Wednesday' => 'Mercredi',
+            'Thursday' => 'Jeudi', 'Friday' => 'Vendredi', 'Saturday' => 'Samedi'
+        ];
+        $jourName = $joursFr[$carbonDate->englishDayOfWeek] ?? 'Lundi';
+
+        // Add jour to data
+        $seanceData = $request->all();
+        $seanceData['jour'] = $jourName;
 
         // Contrôle de conflits
         $conflits = $this->detecterConflits(
             $request->groupe_id,
             $request->formateur_id,
             $request->salle_id,
-            $request->jour,
+            $request->date,
             $request->creneau
         );
 
@@ -106,15 +133,23 @@ class SeanceController extends Controller
     public function move(Request $request, Seance $seance)
     {
         $request->validate([
-            'jour' => 'required|in:' . implode(',', Seance::$jours),
+            'date' => 'required|date',
             'creneau' => 'required|integer|between:1,4',
         ]);
+
+        // Derive 'jour' for consistency
+        $carbonDate = Carbon::parse($request->date);
+        $joursFr = [
+            'Monday' => 'Lundi', 'Tuesday' => 'Mardi', 'Wednesday' => 'Mercredi',
+            'Thursday' => 'Jeudi', 'Friday' => 'Vendredi', 'Saturday' => 'Samedi'
+        ];
+        $jourName = $joursFr[$carbonDate->englishDayOfWeek] ?? 'Lundi';
 
         $conflits = $this->detecterConflits(
             $seance->groupe_id,
             $seance->formateur_id,
             $seance->salle_id,
-            $request->jour,
+            $request->date,
             $request->creneau,
             $seance->id
         );
@@ -127,7 +162,8 @@ class SeanceController extends Controller
         }
 
         $seance->update([
-            'jour' => $request->jour,
+            'date' => $request->date,
+            'jour' => $jourName,
             'creneau' => $request->creneau
         ]);
 
@@ -149,7 +185,19 @@ class SeanceController extends Controller
         $jours = Seance::$jours;
         $creneaux = Seance::$creneaux;
 
-        $query = Seance::with(['groupe.filiere', 'formateur', 'salle']);
+        // Week logic for PDF
+        $date = $request->query('week', Carbon::now()->toDateString());
+        try {
+            $currentDate = Carbon::parse($date);
+        } catch (\Exception $e) {
+            $currentDate = Carbon::now();
+        }
+        $startOfWeek = $currentDate->copy()->startOfWeek(Carbon::MONDAY);
+        $endOfWeek = $startOfWeek->copy()->addDays(5);
+
+        $query = Seance::with(['groupe.filiere', 'formateur', 'salle'])
+            ->whereBetween('date', [$startOfWeek->toDateString(), $endOfWeek->toDateString()]);
+
         if ($request->filled('groupe_id')) {
             $query->where('groupe_id', $request->groupe_id);
         }
@@ -165,20 +213,21 @@ class SeanceController extends Controller
             $titre .= ' — Groupe ' . $g?->code;
         }
 
-        $pdf = Pdf::loadView('admin.seances.pdf', compact('jours', 'creneaux', 'seances', 'titre'))
+        $pdf = Pdf::loadView('admin.seances.pdf', compact('jours', 'creneaux', 'seances', 'titre', 'startOfWeek', 'endOfWeek'))
             ->setOption('isRemoteEnabled', true)
             ->setPaper('a4', 'landscape');
 
-        return $pdf->download('emploi_du_temps.pdf');
+        $filename = 'emploi_' . ($request->groupe_id ? 'groupe_' . $request->groupe_id : 'global') . '_' . $startOfWeek->format('Y-W') . '.pdf';
+        return $pdf->download($filename);
     }
 
-    private function detecterConflits(int $groupeId, int $formateurId, int $salleId, string $jour, int $creneau, int $exceptId = null): array
+    private function detecterConflits(int $groupeId, int $formateurId, int $salleId, string $date, int $creneau, int $exceptId = null): array
     {
         $erreurs = [];
 
-        $queryGroupe = Seance::where('groupe_id', $groupeId)->where('jour', $jour)->where('creneau', $creneau);
-        $queryFormateur = Seance::where('formateur_id', $formateurId)->where('jour', $jour)->where('creneau', $creneau);
-        $querySalle = Seance::where('salle_id', $salleId)->where('jour', $jour)->where('creneau', $creneau);
+        $queryGroupe = Seance::where('groupe_id', $groupeId)->where('date', $date)->where('creneau', $creneau);
+        $queryFormateur = Seance::where('formateur_id', $formateurId)->where('date', $date)->where('creneau', $creneau);
+        $querySalle = Seance::where('salle_id', $salleId)->where('date', $date)->where('creneau', $creneau);
 
         if ($exceptId) {
             $queryGroupe->where('id', '!=', $exceptId);

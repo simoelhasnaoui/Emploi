@@ -111,11 +111,13 @@
                 PÔLE<br>
                 GROUPE
             </td>
-            <td class="mid">
-                <span class="badge">{{ $groupCode ?? '—' }}</span>
-            </td>
             <td class="right">
-                <span class="date">{{ now()->format('d/m/Y') }}</span>
+                <div class="date">{{ now()->format('d/m/Y') }}</div>
+                @if(isset($startOfWeek) && isset($endOfWeek))
+                    <div style="font-weight: 700; color: #1f6fb0; margin-top: 3px;">
+                        Semaine du {{ $startOfWeek->translatedFormat('d F') }} au {{ $endOfWeek->translatedFormat('d F Y') }}
+                    </div>
+                @endif
             </td>
         </tr>
         <tr>
