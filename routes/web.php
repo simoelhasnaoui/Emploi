@@ -59,4 +59,5 @@ Route::prefix('formateur')->name('formateur.')->middleware(['auth', 'role:format
     Route::get('/recherche', [Formateur\DashboardController::class, 'recherche'])->name('recherche');
     Route::get('/profil', [Formateur\DashboardController::class, 'profil'])->name('profil');
     Route::put('/profil', [Formateur\DashboardController::class, 'updateProfil'])->name('profil.update');
+    Route::get('/export/pdf', [Formateur\DashboardController::class, 'exportPdf'])->name('export');
 });

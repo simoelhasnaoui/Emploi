@@ -268,17 +268,28 @@ class SeanceController extends Controller
 
         $seances = $query->get()->groupBy(['jour', 'creneau']);
         $titre = 'Emploi du Temps';
+        $type = 'global';
+        $formateur = null;
 
         if ($request->filled('groupe_id')) {
             $g = Groupe::find($request->groupe_id);
             $titre .= ' — Groupe ' . $g?->code;
+            $type = 'groupe';
         }
 
-        $pdf = Pdf::loadView('admin.seances.pdf', compact('jours', 'creneaux', 'seances', 'titre', 'startOfWeek', 'endOfWeek'))
+        if ($request->filled('formateur_id')) {
+            $formateur = Formateur::find($request->formateur_id);
+            if ($formateur) {
+                $titre .= ' — Formateur ' . $formateur->prenom . ' ' . $formateur->nom;
+                $type = 'formateur';
+            }
+        }
+
+        $pdf = Pdf::loadView('admin.seances.pdf', compact('jours', 'creneaux', 'seances', 'titre', 'startOfWeek', 'endOfWeek', 'type', 'formateur'))
             ->setOption('isRemoteEnabled', true)
             ->setPaper('a4', 'landscape');
 
-        $filename = 'emploi_' . ($request->groupe_id ? 'groupe_' . $request->groupe_id : 'global') . '_' . $startOfWeek->format('Y-W') . '.pdf';
+        $filename = 'emploi_' . ($type === 'formateur' ? 'formateur_' . ($formateur->matricule ?? $formateur->id) : ($request->groupe_id ? 'groupe_' . $request->groupe_id : 'global')) . '_' . $startOfWeek->format('Y-W') . '.pdf';
         return $pdf->download($filename);
     }
 

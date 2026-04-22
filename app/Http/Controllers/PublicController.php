@@ -14,13 +14,13 @@ class PublicController extends Controller
     public function index(Request $request)
     {
         $filieres = Filiere::all();
-        $groupes  = $request->filled('filiere_id')
+        $groupes = $request->filled('filiere_id')
             ? Groupe::where('filiere_id', $request->filiere_id)->get()
             : collect();
 
-        $jours    = Seance::$jours;
+        $jours = Seance::$jours;
         $creneaux = Seance::$creneaux;
-        $seances  = collect();
+        $seances = collect();
 
         // Week Navigation Logic
         $date = $request->query('week', Carbon::now()->toDateString());
@@ -29,7 +29,7 @@ class PublicController extends Controller
         } catch (\Exception $e) {
             $currentDate = Carbon::now();
         }
-        
+
         $startOfWeek = $currentDate->copy()->startOfWeek(Carbon::MONDAY);
         $endOfWeek = $startOfWeek->copy()->addDays(5); // Saturday
 
@@ -47,14 +47,29 @@ class PublicController extends Controller
 
         if ($request->ajax()) {
             return view('partials.grille', compact(
-                'jours', 'creneaux', 'seances', 'request',
-                'startOfWeek', 'endOfWeek', 'weekDates', 'currentDate', 'groupes'
+                'jours',
+                'creneaux',
+                'seances',
+                'request',
+                'startOfWeek',
+                'endOfWeek',
+                'weekDates',
+                'currentDate',
+                'groupes'
             ));
         }
 
         return view('public.index', compact(
-            'filieres', 'groupes', 'jours', 'creneaux', 'seances', 'request',
-            'startOfWeek', 'endOfWeek', 'weekDates', 'currentDate'
+            'filieres',
+            'groupes',
+            'jours',
+            'creneaux',
+            'seances',
+            'request',
+            'startOfWeek',
+            'endOfWeek',
+            'weekDates',
+            'currentDate'
         ));
     }
 
@@ -74,7 +89,7 @@ class PublicController extends Controller
     {
         abort_unless($request->filled('groupe_id'), 404);
 
-        $jours    = Seance::$jours;
+        $jours = Seance::$jours;
         $creneaux = Seance::$creneaux;
 
         // Week logic for PDF

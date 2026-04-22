@@ -5,7 +5,7 @@
     <h1 class="echo-title" data-text="Mon Planning">
         <span>Mon Planning</span>
     </h1>
-    <a href="{{ route('admin.seances.export', ['formateur_id' => $formateur->id]) }}" class="btn btn-outline-primary">
+    <a href="{{ route('formateur.export', ['week' => request('week')]) }}" class="btn btn-outline-primary">
         <i class="bi bi-file-earmark-pdf me-2"></i>Exporter en PDF
     </a>
 </div>

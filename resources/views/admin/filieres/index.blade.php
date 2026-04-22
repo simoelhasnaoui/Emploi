@@ -14,7 +14,7 @@
     <div class="table-responsive">
         <table class="table mb-0">
             <thead>
-                <tr><th>#</th><th>Code</th><th>Nom</th><th>Option</th><th>Niveau</th><th>Groupes</th><th>Actions</th></tr>
+                <tr><th>#</th><th>Code</th><th>Nom</th><th>Option</th><th>Niveau</th><th>Groupes</th><th class="text-end pe-4">Actions</th></tr>
             </thead>
             <tbody>
                 @forelse($filieres as $f)
@@ -34,13 +34,14 @@
                             <span class="fw-700" style="color: var(--primary);">{{ $f->groupes_count }}</span>
                         </div>
                     </td>
-                    <td>
-                        <div class="d-flex gap-1">
+                    <td class="text-end pe-4">
+                        <div class="d-flex gap-1 justify-content-end">
                             <a href="{{ route('admin.filieres.edit', $f) }}" class="btn btn-sm btn-outline-primary" style="padding: 4px 8px;"><i class="bi bi-pencil"></i></a>
-                            <form action="{{ route('admin.filieres.destroy', $f) }}" method="POST" class="d-inline"
-                                onsubmit="return confirm('Supprimer cette filière ?')">
+                            <form action="{{ route('admin.filieres.destroy', $f) }}" method="POST" class="d-inline confirm-delete-form">
                                 @csrf @method('DELETE')
-                                <button class="btn btn-sm btn-outline-danger" style="padding: 4px 8px; border-radius: 0;"><i class="bi bi-trash"></i></button>
+                                <button type="button" class="btn btn-sm btn-outline-danger btn-delete-trigger" style="padding: 4px 8px; border-radius: 0;">
+                                    <i class="bi bi-trash"></i>
+                                </button>
                             </form>
                         </div>
                     </td>
@@ -52,4 +53,21 @@
         </table>
     </div>
 </div>
+
+@push('scripts')
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    document.querySelectorAll('.btn-delete-trigger').forEach(btn => {
+        btn.addEventListener('click', async function(e) {
+            const form = this.closest('form');
+            const confirmed = await window.confirmSwiss({
+                title: 'SUPPRIMER LA FILIÈRE',
+                message: 'Voulez-vous vraiment supprimer cette filière ? Cette action est irréversible.'
+            });
+            if (confirmed) form.submit();
+        });
+    });
+});
+</script>
+@endpush
 @endsection

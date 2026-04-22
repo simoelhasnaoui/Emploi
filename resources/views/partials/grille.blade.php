@@ -319,6 +319,14 @@
                 transform: translateY(-2px);
             }
 
+            /* ── Confirmation Focus Layer ── */
+            body.confirm-focus-active .modal-backdrop:last-of-type {
+                backdrop-filter: blur(8px);
+                background-color: rgba(15, 23, 42, 0.6) !important;
+                transition: all 0.4s ease;
+                z-index: 1060;
+            }
+
             /* ── Empty Cells ── */
 
             /* ── Empty Cells ── */
@@ -487,7 +495,7 @@
                                     @endforeach
                                 @else
                                     {{-- Lien pour ajouter une séance si vide (Admin only via showModal) --}}
-                                    @if(auth()->user()->isAdmin())
+                                    @if(auth()->check() && auth()->user()->isAdmin())
                                         <div class="empty-cell" onclick="showQuickAddModal('{{ $dateStr }}', '{{ $num }}')">
                                             <div class="empty-cell-icon"><i class="bi bi-plus-lg"></i></div>
                                             <div class="empty-cell-text">Libre</div>
@@ -502,15 +510,68 @@
         </table>
     </div>
 
-@auth
-@if(auth()->user()->isAdmin())
 @push('scripts')
 <script>
 document.addEventListener('DOMContentLoaded', function() {
-    try {
-        console.log('[Timetable] Initializing interactive engine...');
+    /**
+     * ── TIMETABLE CORE ENGINE (Public) ──
+     * These features are available to all users.
+     */
+    
+    // 1. AJAX Grid Update Utility
+    window.updateGrille = async function(url, updateUrl = true) {
+        const container = document.getElementById('grille-ajax-container');
+        if (!container) return;
+        container.style.opacity = '0.5';
+        container.style.pointerEvents = 'none';
 
-        // ── 1. Sortable Implementation (Handle-Based) ──
+        try {
+            const response = await fetch(url, { headers: { 'X-Requested-With': 'XMLHttpRequest' } });
+            if (!response.ok) throw new Error('Erreur réseau.');
+            const html = await response.text();
+            const temp = document.createElement('div');
+            temp.innerHTML = html;
+            const newContent = temp.querySelector('#grille-ajax-container');
+            if (newContent) {
+                container.innerHTML = newContent.innerHTML;
+                // Re-initialize interactive layers if they exist (Admin only)
+                if (window.__initTimetableLayers) window.__initTimetableLayers();
+                if (updateUrl) history.pushState(null, '', url);
+                container.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            }
+        } catch (err) {
+            if (window.showToast) window.showToast(err.message, 'error');
+            else console.error(err);
+        } finally {
+            container.style.opacity = '1';
+            container.style.pointerEvents = 'auto';
+        }
+    };
+
+    // 2. Global Event Listeners (Navigation)
+    document.addEventListener('click', function(e) {
+        // Week Navigation Click
+        const navLink = e.target.closest('.js-week-nav');
+        if (navLink) { 
+            e.preventDefault(); 
+            window.updateGrille(navLink.getAttribute('href')); 
+            return; 
+        }
+    });
+
+    // 3. Browser Back/Forward Support
+    window.addEventListener('popstate', () => window.updateGrille(window.location.href, false));
+
+    /**
+     * ── ADMINISTRATIVE ENGINE (Restricted) ──
+     * Only loaded if the user has administrative permissions.
+     */
+    @auth
+    @if(auth()->check() && auth()->user()->isAdmin())
+    try {
+        console.log('[Timetable] Initializing administrative interactive engine...');
+
+        // 1. Sortable Implementation (Handle-Based)
         function initSortable() {
             if(typeof Sortable === 'undefined') return;
             document.querySelectorAll('.td-slot').forEach(cell => {
@@ -548,7 +609,7 @@ document.addEventListener('DOMContentLoaded', function() {
             });
         }
 
-        // ── 2. Modal Data Management (Global Access) ──
+        // 2. Modal Data Management
         window.showQuickAddModal = function(date, creneau) {
             const dateInput = document.getElementById('qa_date');
             const creneauInput = document.getElementById('qa_creneau');
@@ -566,7 +627,6 @@ document.addEventListener('DOMContentLoaded', function() {
                 document.getElementById('edit_formateur').value = data.formateur_id;
                 document.getElementById('edit_salle').value = data.salle_id;
                 
-                // Load Matiere list
                 const ev = new Event('change');
                 document.getElementById('edit_groupe').dispatchEvent(ev);
                 setTimeout(() => { document.getElementById('edit_matiere').value = data.matiere; }, 300);
@@ -581,35 +641,7 @@ document.addEventListener('DOMContentLoaded', function() {
             }
         };
 
-        // ── 3. Grid Persistence (AJAX) ──
-        window.updateGrille = async function(url, updateUrl = true) {
-            const container = document.getElementById('grille-ajax-container');
-            if (!container) return;
-            container.style.opacity = '0.5';
-            container.style.pointerEvents = 'none';
-
-            try {
-                const response = await fetch(url, { headers: { 'X-Requested-With': 'XMLHttpRequest' } });
-                if (!response.ok) throw new Error('Erreur réseau.');
-                const html = await response.text();
-                const temp = document.createElement('div');
-                temp.innerHTML = html;
-                const newContent = temp.querySelector('#grille-ajax-container');
-                if (newContent) {
-                    container.innerHTML = newContent.innerHTML;
-                    if (window.__initTimetableLayers) window.__initTimetableLayers();
-                    if (updateUrl) history.pushState(null, '', url);
-                    container.scrollIntoView({ behavior: 'smooth', block: 'start' });
-                }
-            } catch (err) {
-                window.showToast(err.message, 'error');
-            } finally {
-                container.style.opacity = '1';
-                container.style.pointerEvents = 'auto';
-            }
-        };
-
-        // Internal Move Logic
+        // 3. Persistance Logic
         async function handleMove(id, date, creneau, element, fromSlot) {
             try {
                 const data = await window.fetchAjax(`/admin/seances/${id}/move`, {
@@ -629,61 +661,20 @@ document.addEventListener('DOMContentLoaded', function() {
                 }
             } catch (err) {
                 window.showToast(err.message || 'Conflit détecté.', 'error');
-                fromSlot.appendChild(element); // Revert
+                fromSlot.appendChild(element);
             }
         }
 
-        // ── 4. Unified Event Listeners ──
+        // 4. Admin Click Interceptor
         document.addEventListener('click', function(e) {
-            // Week Nav
-            const navLink = e.target.closest('.js-week-nav');
-            if (navLink) { e.preventDefault(); window.updateGrille(navLink.getAttribute('href')); return; }
-
-            // Card Click (Modal)
             const card = e.target.closest('.seance-card-inner');
             const handle = e.target.closest('.drag-handle');
-            if (card && !handle) { window.showEditModal(card.dataset.seanceId); }
+            if (card && !handle) { 
+                window.showEditModal(card.dataset.seanceId); 
+            }
         });
 
-        // Quick Add Groupe -> Matiere
-        const qaGroupeSelect = document.getElementById('qa_groupe');
-        if (qaGroupeSelect) {
-            qaGroupeSelect.addEventListener('change', function() {
-                const fId = this.options[this.selectedIndex]?.dataset.filiere;
-                if (fId) {
-                    fetch(`/modules?filiere_id=${fId}`).then(r => r.json()).then(modules => {
-                        const mSelect = document.getElementById('qa_matiere');
-                        mSelect.innerHTML = '<option value="">— Sélectionner —</option>';
-                        modules.forEach(m => {
-                            const o = document.createElement('option');
-                            o.value = m.nom; o.textContent = m.code ? `${m.code} — ${m.nom}` : m.nom;
-                            mSelect.appendChild(o);
-                        });
-                    });
-                }
-            });
-        }
-
-        // Edit Groupe -> Matiere
-        const edGroupeSelect = document.getElementById('edit_groupe');
-        if (edGroupeSelect) {
-            edGroupeSelect.addEventListener('change', function() {
-                const fId = this.options[this.selectedIndex]?.dataset.filiere;
-                if (fId) {
-                    fetch(`/modules?filiere_id=${fId}`).then(r => r.json()).then(modules => {
-                        const mSelect = document.getElementById('edit_matiere');
-                        mSelect.innerHTML = '<option value="">— Sélectionner —</option>';
-                        modules.forEach(m => {
-                            const o = document.createElement('option');
-                            o.value = m.nom; o.textContent = m.code ? `${m.code} — ${m.nom}` : m.nom;
-                            mSelect.appendChild(o);
-                        });
-                    });
-                }
-            });
-        }
-
-        // Form Submissions
+        // 5. Form Logic
         const bindSubmit = (btnId, formId, method) => {
             const btn = document.getElementById(btnId);
             const form = document.getElementById(formId);
@@ -716,35 +707,7 @@ document.addEventListener('DOMContentLoaded', function() {
         bindSubmit('qaSubmitBtn', 'quickAddForm', 'POST');
         bindSubmit('editSubmitBtn', 'editSeanceForm', 'PUT');
 
-        // ── 5. Global Confirmation Utility ──
-        window.confirmSwiss = function({ title, message }) {
-            return new Promise((resolve) => {
-                const modalEl = document.getElementById('confirmSwissModal');
-                if (!modalEl) return resolve(false);
-                
-                if (title) document.getElementById('confirmSwissTitle').textContent = title;
-                if (message) document.getElementById('confirmSwissMessage').textContent = message;
-                
-                const modal = bootstrap.Modal.getOrCreateInstance(modalEl);
-                const confirmBtn = document.getElementById('confirmSwissBtn');
-                
-                const onConfirm = () => {
-                    modal.hide();
-                    resolve(true);
-                    confirmBtn.removeEventListener('click', onConfirm);
-                };
-                
-                confirmBtn.onclick = onConfirm; // Use onclick to ensure single listener
-                
-                modalEl.addEventListener('hidden.bs.modal', () => {
-                    resolve(false);
-                }, { once: true });
-                
-                modal.show();
-            });
-        };
-
-        // Delete
+        // Delete Logic
         const delBtn = document.getElementById('editDeleteBtn');
         if (delBtn) {
             delBtn.addEventListener('click', async () => {
@@ -773,19 +736,39 @@ document.addEventListener('DOMContentLoaded', function() {
             document.body.style.overflow = '';
         });
 
-        // Layer Init
+        // External Link to Re-Init Sortable
         window.__initTimetableLayers = initSortable;
         initSortable();
 
-        window.addEventListener('popstate', () => window.updateGrille(window.location.href, false));
+        // Matiere select logic
+        const setupMatiereFetch = (selId, mSelId) => {
+            const sel = document.getElementById(selId);
+            if (sel) {
+                sel.addEventListener('change', function() {
+                    const fId = this.options[this.selectedIndex]?.dataset.filiere;
+                    if (fId) {
+                        fetch(`/modules?filiere_id=${fId}`).then(r => r.json()).then(modules => {
+                            const mSelect = document.getElementById(mSelId);
+                            mSelect.innerHTML = '<option value="">— Sélectionner —</option>';
+                            modules.forEach(m => {
+                                const o = document.createElement('option');
+                                o.value = m.nom; o.textContent = m.code ? `${m.code} — ${m.nom}` : m.nom;
+                                mSelect.appendChild(o);
+                            });
+                        });
+                    }
+                });
+            }
+        };
+        setupMatiereFetch('qa_groupe', 'qa_matiere');
+        setupMatiereFetch('edit_groupe', 'edit_matiere');
 
     } catch (err) {
-        console.error('[Timetable Script Failure]', err);
+        console.error('[Timetable Admin Script Failure]', err);
     }
+    @endif
+    @endauth
 });
-
 </script>
 @endpush
-@endif
-@endauth
 </div> {{-- End #grille-ajax-container --}}

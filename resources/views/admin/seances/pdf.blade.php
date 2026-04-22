@@ -119,6 +119,9 @@
         $groupCode = $g ? $g->code : '';
     }
 
+    $isFormateur = (isset($type) && $type === 'formateur') || isset($formateur);
+    $displayName = $isFormateur && isset($formateur) ? ($formateur->prenom . ' ' . $formateur->nom) : '';
+
     $year = now()->format('Y') . '/' . now()->addYear()->format('Y');
     
     // Attempt to use PNGs if they exist, otherwise JPGs
@@ -145,7 +148,7 @@
         </tr>
     </table>
 
-    <div class="big-title">Emplois du Temps du Groupe</div>
+    <div class="big-title">Emplois du Temps du {{ $isFormateur ? 'Formateur' : 'Groupe' }}</div>
 
     <table class="info-table">
         <tr>
@@ -153,15 +156,27 @@
                 <div class="label">DRRSK / CMC RABAT</div>
                 <div class="label">PÔLE : DIGITAL & IA</div>
                 <div style="margin-top: 4px;">
-                    <span class="label">GROUPE : </span>
-                    <span class="box">{{ mb_strtoupper($groupCode, 'UTF-8') }}</span>
+                    @if($isFormateur && isset($formateur))
+                        <span class="label">FORMATEUR : </span>
+                        <span class="box">{{ mb_strtoupper($formateur->prenom . ' ' . $formateur->nom, 'UTF-8') }}</span>
+                    @else
+                        <span class="label">GROUPE : </span>
+                        <span class="box">{{ mb_strtoupper($groupCode, 'UTF-8') }}</span>
+                    @endif
                 </div>
             </td>
             <td style="width: 34%; text-align: center;">
                 <div style="color: #d11; font-weight: bold; font-size: 12px; margin-bottom: 8px;">{{ $dateRed }}</div>
                 <div style="border-bottom: 1.5pt solid #000; display: inline-block; padding: 0 20px;">
+                    @php
+                        $sessionCount = 0;
+                        foreach($seances as $daySlots) {
+                            $sessionCount += count($daySlots);
+                        }
+                        $totalHours = $sessionCount * 2.5;
+                    @endphp
                     <span class="label">Masse Horaire Hebdomadaire : </span>
-                    <span class="label" style="font-size: 11px;">35 Heures</span>
+                    <span class="label" style="font-size: 11px;">{{ $totalHours }} Heures</span>
                 </div>
             </td>
             <td style="width: 33%; text-align: right;">
@@ -196,8 +211,12 @@
                             @if(isset($seances[$jour][$index]) && count($seances[$jour][$index]))
                                 @php $s = $seances[$jour][$index]->first(); @endphp
                                 <div class="cell-content">
-                                    <div class="bold" style="font-size: 10px; margin-bottom: 2px;">{{ mb_strtoupper($s->matiere, 'UTF-8') }}</div>
-                                    <div><span class="bold">FORMATEUR :</span> {{ mb_strtoupper($s->formateur->prenom ?? '', 'UTF-8') }} {{ mb_strtoupper($s->formateur->nom ?? '', 'UTF-8') }}</div>
+                                    <div class="bold" style="font-size: 10px; margin-bottom: 2px;">{{ mb_strtoupper($s->matiere ?? '', 'UTF-8') }}</div>
+                                    @if($isFormateur)
+                                        <div><span class="bold">GROUPE :</span> {{ mb_strtoupper($s->groupe->code ?? '', 'UTF-8') }}</div>
+                                    @else
+                                        <div><span class="bold">FORMATEUR :</span> {{ mb_strtoupper($s->formateur->prenom ?? '', 'UTF-8') }} {{ mb_strtoupper($s->formateur->nom ?? '', 'UTF-8') }}</div>
+                                    @endif
                                     <div><span class="bold">SALLE :</span> {{ mb_strtoupper($s->salle->code ?? '', 'UTF-8') }}</div>
                                 </div>
                             @endif

@@ -9,21 +9,31 @@
 
     <!-- Typography: Satoshi & Clash Display -->
     <link href="https://api.fontshare.com/v2/css?f[]=satoshi@500,700,900&f[]=clash-display@700&display=swap" rel="stylesheet">
+    <link rel="icon" type="image/png" href="{{ asset('images/Logo-CMC.png') }}">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
 
     <style>
         :root {
-            --primary: #349fba;
-            --primary-dark: #2a8299;
+            --primary: #06b6d4;
+            --primary-dark: #0891b2;
             --bg-color: #f8fafc;
             --text-color: #0f172a;
             --sidebar-w: 260px;
-            --echo-1: rgba(52, 159, 186, 0.6);
-            --echo-2: rgba(52, 159, 186, 0.4);
-            --echo-3: rgba(52, 159, 186, 0.2);
-            --echo-4: rgba(52, 159, 186, 0.1);
+            --echo-1: rgba(6, 182, 212, 0.6);
+            --echo-2: rgba(6, 182, 212, 0.4);
+            --echo-3: rgba(6, 182, 212, 0.2);
+            --echo-4: rgba(6, 182, 212, 0.1);
         }
+
+        /* Override Bootstrap Primary */
+        .btn-primary { background-color: var(--primary) !important; border-color: var(--primary) !important; color: #fff !important; }
+        .btn-primary:hover { background-color: var(--primary-dark) !important; border-color: var(--primary-dark) !important; }
+        .btn-outline-primary { color: var(--primary) !important; border-color: var(--primary) !important; }
+        .btn-outline-primary:hover { background-color: var(--primary) !important; border-color: var(--primary) !important; color: #fff !important; }
+        .text-primary { color: var(--primary) !important; }
+        .bg-primary { background-color: var(--primary) !important; }
+        .border-primary { border-color: var(--primary) !important; }
 
         * {
             box-sizing: border-box;
@@ -851,11 +861,44 @@
             }
             return data;
         };
+
+        /* ── Global Confirmation Utility ── */
+        window.confirmSwiss = function({ title, message }) {
+            return new Promise((resolve) => {
+                const modalEl = document.getElementById('confirmSwissModal');
+                if (!modalEl) return resolve(false);
+                
+                if (title) document.getElementById('confirmSwissTitle').textContent = title;
+                if (message) document.getElementById('confirmSwissMessage').textContent = message;
+                
+                const modal = bootstrap.Modal.getOrCreateInstance(modalEl);
+                const confirmBtn = document.getElementById('confirmSwissBtn');
+                
+                // Manage focus layer transition
+                document.body.classList.add('confirm-focus-active');
+
+                const onConfirm = () => {
+                    modal.hide();
+                    resolve(true);
+                    confirmBtn.removeEventListener('click', onConfirm);
+                };
+                
+                confirmBtn.onclick = onConfirm; 
+                
+                modalEl.addEventListener('hidden.bs.modal', () => {
+                    document.body.classList.remove('confirm-focus-active');
+                    resolve(false);
+                }, { once: true });
+                
+                modal.show();
+            });
+        };
     </script>
 
     {{-- Toast Container --}}
     <div class="toast-container" id="toast-container"></div>
     
+    @include('partials.common-modals')
     @stack('modals')
     @stack('scripts')
 </body>

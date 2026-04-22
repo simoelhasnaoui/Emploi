@@ -14,7 +14,7 @@
     <div class="table-responsive">
         <table class="table mb-0">
             <thead>
-                <tr><th>Code</th><th>Filière</th><th>Option</th><th>Année</th><th>Séances</th><th>Stagiaires</th><th>Actions</th></tr>
+                <tr><th>Code</th><th>Filière</th><th>Option</th><th>Année</th><th>Séances</th><th>Stagiaires</th><th class="text-end pe-4">Actions</th></tr>
             </thead>
             <tbody>
                 @forelse($groupes as $g)
@@ -39,13 +39,14 @@
                             <span class="fw-700" style="color: var(--primary);">{{ $g->stagiaires_count }}</span>
                         </div>
                     </td>
-                    <td>
-                        <div class="d-flex gap-1">
+                    <td class="text-end pe-4">
+                        <div class="d-flex gap-1 justify-content-end">
                             <a href="{{ route('admin.groupes.edit', $g) }}" class="btn btn-sm btn-outline-primary" style="padding: 4px 8px;"><i class="bi bi-pencil"></i></a>
-                            <form action="{{ route('admin.groupes.destroy', $g) }}" method="POST" class="d-inline"
-                                onsubmit="return confirm('Supprimer ce groupe ?')">
+                            <form action="{{ route('admin.groupes.destroy', $g) }}" method="POST" class="d-inline confirm-delete-form">
                                 @csrf @method('DELETE')
-                                <button class="btn btn-sm btn-outline-danger" style="padding: 4px 8px; border-radius: 0;"><i class="bi bi-trash"></i></button>
+                                <button type="button" class="btn btn-sm btn-outline-danger btn-delete-trigger" style="padding: 4px 8px; border-radius: 0;">
+                                    <i class="bi bi-trash"></i>
+                                </button>
                             </form>
                         </div>
                     </td>
@@ -57,4 +58,21 @@
         </table>
     </div>
 </div>
+
+@push('scripts')
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    document.querySelectorAll('.btn-delete-trigger').forEach(btn => {
+        btn.addEventListener('click', async function(e) {
+            const form = this.closest('form');
+            const confirmed = await window.confirmSwiss({
+                title: 'SUPPRIMER LE GROUPE',
+                message: 'Voulez-vous vraiment supprimer ce groupe ? Cette action est irréversible.'
+            });
+            if (confirmed) form.submit();
+        });
+    });
+});
+</script>
+@endpush
 @endsection

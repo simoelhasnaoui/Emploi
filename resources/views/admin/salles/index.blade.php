@@ -30,9 +30,11 @@
                     </div>
                     <div class="d-flex gap-1">
                         <a href="{{ route('admin.salles.edit', $s) }}" class="btn btn-sm btn-outline-primary" style="padding: 4px 8px;"><i class="bi bi-pencil"></i></a>
-                        <form action="{{ route('admin.salles.destroy', $s) }}" method="POST" class="d-inline" onsubmit="return confirm('Supprimer ?')">
+                        <form action="{{ route('admin.salles.destroy', $s) }}" method="POST" class="d-inline confirm-delete-form">
                             @csrf @method('DELETE')
-                            <button class="btn btn-sm btn-outline-danger" style="padding: 4px 8px; border-radius: 0;"><i class="bi bi-trash"></i></button>
+                            <button type="button" class="btn btn-sm btn-outline-danger btn-delete-trigger" style="padding: 4px 8px; border-radius: 0;">
+                                <i class="bi bi-trash"></i>
+                            </button>
                         </form>
                     </div>
                 </div>
@@ -59,9 +61,11 @@
                     </div>
                     <div class="d-flex gap-1">
                         <a href="{{ route('admin.salles.edit', $s) }}" class="btn btn-sm btn-outline-primary" style="padding: 4px 8px;"><i class="bi bi-pencil"></i></a>
-                        <form action="{{ route('admin.salles.destroy', $s) }}" method="POST" class="d-inline" onsubmit="return confirm('Supprimer ?')">
+                        <form action="{{ route('admin.salles.destroy', $s) }}" method="POST" class="d-inline confirm-delete-form">
                             @csrf @method('DELETE')
-                            <button class="btn btn-sm btn-outline-danger" style="padding: 4px 8px; border-radius: 0;"><i class="bi bi-trash"></i></button>
+                            <button type="button" class="btn btn-sm btn-outline-danger btn-delete-trigger" style="padding: 4px 8px; border-radius: 0;">
+                                <i class="bi bi-trash"></i>
+                            </button>
                         </form>
                     </div>
                 </div>
@@ -70,4 +74,21 @@
         </div>
     </div>
 </div>
+
+@push('scripts')
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    document.querySelectorAll('.btn-delete-trigger').forEach(btn => {
+        btn.addEventListener('click', async function(e) {
+            const form = this.closest('form');
+            const confirmed = await window.confirmSwiss({
+                title: 'SUPPRIMER LA SALLE',
+                message: 'Voulez-vous vraiment supprimer cette salle ? Cette action est irréversible.'
+            });
+            if (confirmed) form.submit();
+        });
+    });
+});
+</script>
+@endpush
 @endsection
