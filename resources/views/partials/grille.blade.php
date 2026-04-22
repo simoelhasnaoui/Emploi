@@ -192,7 +192,7 @@
                 transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
                 position: relative;
                 overflow: hidden;
-                cursor: grab;
+                cursor: pointer;
             }
 
             /* Colored top accent bar */
@@ -221,7 +221,7 @@
             }
 
             .weekly-grid .seance-card-inner:active {
-                cursor: grabbing;
+                /* cursor managed at card/handle level */
             }
 
             /* ── Card Content ── */
@@ -300,16 +300,17 @@
                 width: 24px;
                 height: 24px;
                 cursor: grab;
-                color: rgba(15, 23, 42, 0.2);
+                color: rgba(15, 23, 42, 0.4); /* Increased base visibility */
                 transition: all 0.2s ease;
                 border-radius: 4px;
             }
-            .drag-handle:hover {
-                background: rgba(15, 23, 42, 0.05);
+            .weekly-grid .seance-card-inner:hover .drag-handle {
                 color: var(--primary);
+                transform: scale(1.1);
             }
             .drag-handle:active {
                 cursor: grabbing;
+                transform: scale(0.9);
             }
 
             .weekly-grid .seance-card-inner.is-unlocked {
@@ -476,9 +477,9 @@
                                             </div>
 
                                             <div class="card-footer-row d-flex align-items-center justify-content-between w-100 mt-2 pt-2 border-top border-primary border-opacity-10">
-                                                @canany(['admin'])
-                                                    <div class="drag-handle" title="Tirer pour déplacer"><i class="bi bi-three-dots-vertical"></i></div>
-                                                @endcanany
+                                                 @if(auth()->check() && auth()->user()->isAdmin())
+                                                    <div class="drag-handle" title="Tirer pour déplacer"><i class="bi bi-grip-vertical"></i></div>
+                                                @endif
                                                 <span class="badge-type {{ $badgeClass }}">{{ $s->type_seance }}</span>
                                                 <div style="width: 20px;"></div>
                                             </div>
@@ -507,56 +508,9 @@
 <script>
 document.addEventListener('DOMContentLoaded', function() {
     try {
-        console.log('[Timetable] Initializing interactive layers...');
+        console.log('[Timetable] Initializing interactive engine...');
 
-        window.__initTimetableLayers = function() {
-            console.log('[Timetable] (Re)initializing layers...');
-            initSortable();
-            // Re-bind any select change listeners if they were inside (though they are not here)
-        };
-
-        window.showQuickAddModal = function(date, creneau) {
-            const dateInput = document.getElementById('qa_date'); // I will add this ID to modals.blade.php
-            const creneauInput = document.getElementById('qa_creneau');
-            if (dateInput) dateInput.value = date;
-            if (creneauInput) creneauInput.value = creneau;
-            
-            const modalEl = document.getElementById('quickAddModal');
-            if (modalEl) {
-                const modal = new bootstrap.Modal(modalEl);
-                modal.show();
-            }
-        };
-        window.__openQuickAdd = window.showQuickAddModal;
-
-        const qaGroupeSelect = document.getElementById('qa_groupe');
-        const qaMatiereSelect = document.getElementById('qa_matiere');
-        
-        if (qaGroupeSelect) {
-            qaGroupeSelect.addEventListener('change', function() {
-                const selected = this.options[this.selectedIndex];
-                const filiereId = selected ? selected.dataset.filiere : null;
-                
-                if (filiereId) {
-                    fetch(`/modules?filiere_id=${filiereId}`, { headers: { 'Accept': 'application/json' } })
-                        .then(r => r.json())
-                        .then(modules => {
-                            qaMatiereSelect.innerHTML = '<option value="">— Sélectionner un module —</option>';
-                            modules.forEach(m => {
-                                const opt = document.createElement('option');
-                                opt.value = m.nom;
-                                opt.textContent = m.code ? `${m.code} — ${m.nom}` : m.nom;
-                                qaMatiereSelect.appendChild(opt);
-                            });
-                        })
-                        .catch(err => console.error('[Modules API Error]', err));
-                } else {
-                    qaMatiereSelect.innerHTML = '<option value="">— Choisir un groupe d\'abord —</option>';
-                }
-            });
-        }
-
-        // Initialize Sortable with dedicated Handle
+        // ── 1. Sortable Implementation (Handle-Based) ──
         function initSortable() {
             if(typeof Sortable === 'undefined') return;
             document.querySelectorAll('.td-slot').forEach(cell => {
@@ -568,21 +522,18 @@ document.addEventListener('DOMContentLoaded', function() {
                     handle: '.drag-handle',
                     ghostClass: 'sortable-ghost',
                     dragClass: 'sortable-drag',
-                    forceFallback: false,
-                    onStart: function(evt) {
+                    onStart: (evt) => {
                         document.body.style.cursor = 'grabbing';
                         evt.item.classList.add('is-unlocked');
                     },
-                    onEnd: function (evt) {
+                    onEnd: (evt) => {
                         document.body.style.cursor = '';
                         evt.item.classList.remove('is-unlocked');
-
                         const itemEl = evt.item;
                         const toContainer = evt.to;
                         const fromContainer = evt.from;
                         if (toContainer === fromContainer) return;
 
-                        // Immediately hide the empty-cell in destination to prevent flash
                         const destEmpty = toContainer.querySelector('.empty-cell');
                         if (destEmpty) destEmpty.remove();
 
@@ -590,305 +541,249 @@ document.addEventListener('DOMContentLoaded', function() {
                         const toDate = toContainer.dataset.date;
                         const toCreneau = toContainer.dataset.creneau;
                         if (seanceId && toDate && toCreneau) {
-                            handleMove(seanceId, toDate, toCreneau, itemEl, fromContainer, false);
+                            handleMove(seanceId, toDate, toCreneau, itemEl, fromContainer);
                         }
                     }
                 });
             });
         }
-        initSortable();
 
-        // ── Robust Form Submission ──
-        const qaSubmitBtn = document.getElementById('qaSubmitBtn');
-        const qaForm = document.getElementById('quickAddForm');
-        
-        if (qaSubmitBtn && qaForm) {
-            qaSubmitBtn.addEventListener('click', async function(e) {
-                e.preventDefault();
-                const btn = this;
-                const originalHtml = btn.innerHTML;
+        // ── 2. Modal Data Management (Global Access) ──
+        window.showQuickAddModal = function(date, creneau) {
+            const dateInput = document.getElementById('qa_date');
+            const creneauInput = document.getElementById('qa_creneau');
+            if (dateInput) dateInput.value = date;
+            if (creneauInput) creneauInput.value = creneau;
+            const modalEl = document.getElementById('quickAddModal');
+            if (modalEl) bootstrap.Modal.getOrCreateInstance(modalEl).show();
+        };
+
+        window.showEditModal = async function(id) {
+            try {
+                const data = await window.fetchAjax(`/admin/seances/${id}`);
+                document.getElementById('edit_id').value = data.id;
+                document.getElementById('edit_groupe').value = data.groupe_id;
+                document.getElementById('edit_formateur').value = data.formateur_id;
+                document.getElementById('edit_salle').value = data.salle_id;
                 
-                if (!qaForm.checkValidity()) {
-                    qaForm.reportValidity();
-                    return;
+                // Load Matiere list
+                const ev = new Event('change');
+                document.getElementById('edit_groupe').dispatchEvent(ev);
+                setTimeout(() => { document.getElementById('edit_matiere').value = data.matiere; }, 300);
+
+                const typeId = `edit_type_${data.type_seance.toLowerCase()}`;
+                const typeEl = document.getElementById(typeId);
+                if (typeEl) typeEl.checked = true;
+
+                bootstrap.Modal.getOrCreateInstance(document.getElementById('editSeanceModal')).show();
+            } catch (err) {
+                window.showToast('Erreur de chargement.', 'error');
+            }
+        };
+
+        // ── 3. Grid Persistence (AJAX) ──
+        window.updateGrille = async function(url, updateUrl = true) {
+            const container = document.getElementById('grille-ajax-container');
+            if (!container) return;
+            container.style.opacity = '0.5';
+            container.style.pointerEvents = 'none';
+
+            try {
+                const response = await fetch(url, { headers: { 'X-Requested-With': 'XMLHttpRequest' } });
+                if (!response.ok) throw new Error('Erreur réseau.');
+                const html = await response.text();
+                const temp = document.createElement('div');
+                temp.innerHTML = html;
+                const newContent = temp.querySelector('#grille-ajax-container');
+                if (newContent) {
+                    container.innerHTML = newContent.innerHTML;
+                    if (window.__initTimetableLayers) window.__initTimetableLayers();
+                    if (updateUrl) history.pushState(null, '', url);
+                    container.scrollIntoView({ behavior: 'smooth', block: 'start' });
                 }
+            } catch (err) {
+                window.showToast(err.message, 'error');
+            } finally {
+                container.style.opacity = '1';
+                container.style.pointerEvents = 'auto';
+            }
+        };
 
-                btn.disabled = true;
-                btn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>EN COURS...';
+        // Internal Move Logic
+        async function handleMove(id, date, creneau, element, fromSlot) {
+            try {
+                const data = await window.fetchAjax(`/admin/seances/${id}/move`, {
+                    method: 'PATCH',
+                    body: JSON.stringify({ date, creneau: parseInt(creneau) })
+                });
 
-                try {
-                    const formData = new FormData(qaForm);
-                    const payload = Object.fromEntries(formData.entries());
-                    delete payload._token;
+                if (data.success) {
+                    window.showToast('Séance déplacée.');
+                    if (!fromSlot.querySelector('.draggable-card')) {
+                        const em = document.createElement('div');
+                        em.className = 'empty-cell';
+                        em.innerHTML = '<div class="empty-cell-icon"><i class="bi bi-plus-lg"></i></div><div class="empty-cell-text">Libre</div>';
+                        em.onclick = () => window.showQuickAddModal(fromSlot.dataset.date, fromSlot.dataset.creneau);
+                        fromSlot.appendChild(em);
+                    }
+                }
+            } catch (err) {
+                window.showToast(err.message || 'Conflit détecté.', 'error');
+                fromSlot.appendChild(element); // Revert
+            }
+        }
 
-                    const data = await window.fetchAjax('/admin/seances', {
-                        method: 'POST',
-                        body: JSON.stringify(payload)
+        // ── 4. Unified Event Listeners ──
+        document.addEventListener('click', function(e) {
+            // Week Nav
+            const navLink = e.target.closest('.js-week-nav');
+            if (navLink) { e.preventDefault(); window.updateGrille(navLink.getAttribute('href')); return; }
+
+            // Card Click (Modal)
+            const card = e.target.closest('.seance-card-inner');
+            const handle = e.target.closest('.drag-handle');
+            if (card && !handle) { window.showEditModal(card.dataset.seanceId); }
+        });
+
+        // Quick Add Groupe -> Matiere
+        const qaGroupeSelect = document.getElementById('qa_groupe');
+        if (qaGroupeSelect) {
+            qaGroupeSelect.addEventListener('change', function() {
+                const fId = this.options[this.selectedIndex]?.dataset.filiere;
+                if (fId) {
+                    fetch(`/modules?filiere_id=${fId}`).then(r => r.json()).then(modules => {
+                        const mSelect = document.getElementById('qa_matiere');
+                        mSelect.innerHTML = '<option value="">— Sélectionner —</option>';
+                        modules.forEach(m => {
+                            const o = document.createElement('option');
+                            o.value = m.nom; o.textContent = m.code ? `${m.code} — ${m.nom}` : m.nom;
+                            mSelect.appendChild(o);
+                        });
                     });
+                }
+            });
+        }
 
+        // Edit Groupe -> Matiere
+        const edGroupeSelect = document.getElementById('edit_groupe');
+        if (edGroupeSelect) {
+            edGroupeSelect.addEventListener('change', function() {
+                const fId = this.options[this.selectedIndex]?.dataset.filiere;
+                if (fId) {
+                    fetch(`/modules?filiere_id=${fId}`).then(r => r.json()).then(modules => {
+                        const mSelect = document.getElementById('edit_matiere');
+                        mSelect.innerHTML = '<option value="">— Sélectionner —</option>';
+                        modules.forEach(m => {
+                            const o = document.createElement('option');
+                            o.value = m.nom; o.textContent = m.code ? `${m.code} — ${m.nom}` : m.nom;
+                            mSelect.appendChild(o);
+                        });
+                    });
+                }
+            });
+        }
+
+        // Form Submissions
+        const bindSubmit = (btnId, formId, method) => {
+            const btn = document.getElementById(btnId);
+            const form = document.getElementById(formId);
+            if (!btn || !form) return;
+            btn.addEventListener('click', async (e) => {
+                e.preventDefault();
+                if (!form.checkValidity()) { form.reportValidity(); return; }
+                btn.disabled = true;
+                const originalHtml = btn.innerHTML;
+                btn.innerHTML = '<span class="spinner-border spinner-border-sm"></span>';
+                try {
+                    const id = document.getElementById('edit_id')?.value;
+                    const url = id && method === 'PUT' ? `/admin/seances/${id}` : '/admin/seances';
+                    const data = await window.fetchAjax(url, {
+                        method: method,
+                        body: JSON.stringify(Object.fromEntries(new FormData(form).entries()))
+                    });
                     if (data.success) {
-                        window.showToast(data.message || 'Séance créée !');
-                        const modal = bootstrap.Modal.getInstance(document.getElementById('quickAddModal'));
-                        if (modal) modal.hide();
-                        setTimeout(() => location.reload(), 800);
+                        window.showToast('Opération réussie !');
+                        bootstrap.Modal.getInstance(form.closest('.modal')).hide();
+                        window.updateGrille(window.location.href, false);
                     }
                 } catch (err) {
-                    console.error('[QuickAdd AJAX Error]', err);
-                    window.showToast(err.message || 'Erreur lors de la création.', 'error');
+                    window.showToast(err.message, 'error');
                 } finally {
-                    btn.disabled = false;
-                    btn.innerHTML = originalHtml;
+                    btn.disabled = false; btn.innerHTML = originalHtml;
                 }
             });
+        };
+        bindSubmit('qaSubmitBtn', 'quickAddForm', 'POST');
+        bindSubmit('editSubmitBtn', 'editSeanceForm', 'PUT');
+
+        // ── 5. Global Confirmation Utility ──
+        window.confirmSwiss = function({ title, message }) {
+            return new Promise((resolve) => {
+                const modalEl = document.getElementById('confirmSwissModal');
+                if (!modalEl) return resolve(false);
+                
+                if (title) document.getElementById('confirmSwissTitle').textContent = title;
+                if (message) document.getElementById('confirmSwissMessage').textContent = message;
+                
+                const modal = bootstrap.Modal.getOrCreateInstance(modalEl);
+                const confirmBtn = document.getElementById('confirmSwissBtn');
+                
+                const onConfirm = () => {
+                    modal.hide();
+                    resolve(true);
+                    confirmBtn.removeEventListener('click', onConfirm);
+                };
+                
+                confirmBtn.onclick = onConfirm; // Use onclick to ensure single listener
+                
+                modalEl.addEventListener('hidden.bs.modal', () => {
+                    resolve(false);
+                }, { once: true });
+                
+                modal.show();
+            });
+        };
+
+        // Delete
+        const delBtn = document.getElementById('editDeleteBtn');
+        if (delBtn) {
+            delBtn.addEventListener('click', async () => {
+                const confirmed = await window.confirmSwiss({
+                    title: 'SUPPRIMER LA SÉANCE',
+                    message: 'Cette action est irréversible. Êtes-vous sûr de vouloir supprimer cette séance ?'
+                });
+                if (!confirmed) return;
+                
+                const id = document.getElementById('edit_id').value;
+                try {
+                    const data = await window.fetchAjax(`/admin/seances/${id}`, { method: 'DELETE' });
+                    if (data.success) {
+                        window.showToast('Séance supprimée.');
+                        bootstrap.Modal.getInstance(document.getElementById('editSeanceModal')).hide();
+                        window.updateGrille(window.location.href, false);
+                    }
+                } catch (err) { window.showToast('Erreur suppression.', 'error'); }
+            });
         }
-    } catch (globalErr) {
-        console.error('[Timetable Critical Init Error]', globalErr);
-    }
-});
 
-// Single Click -> EDIT MODAL (Instantly)
-document.addEventListener('click', async function(e) {
-    // 1. Week Navigation
-    const navLink = e.target.closest('.js-week-nav');
-    if (navLink) {
-        e.preventDefault();
-        updateGrille(navLink.getAttribute('href'));
-        return;
-    }
-
-    // 2. Card Interaction (Modal)
-    const card = e.target.closest('.seance-card-inner');
-    const handle = e.target.closest('.drag-handle');
-    
-    // Open modal only if clicking card but NOT the handle
-    if (card && !handle) {
-        showEditModal(card.dataset.seanceId);
-    }
-});
-
-/**
- * Update the grid content via AJAX
- */
-async function updateGrille(url, updateUrl = true) {
-    const container = document.getElementById('grille-ajax-container');
-    if (!container) return;
-
-    container.style.opacity = '0.5';
-    container.style.pointerEvents = 'none';
-
-    try {
-        const response = await fetch(url, {
-            headers: { 'X-Requested-With': 'XMLHttpRequest' }
-        });
-        
-        if (!response.ok) throw new Error('Erreur lors du chargement de la grille.');
-        
-        const html = await response.text();
-        const temp = document.createElement('div');
-        temp.innerHTML = html;
-        const newContent = temp.querySelector('#grille-ajax-container');
-        
-        if (newContent) {
-            container.innerHTML = newContent.innerHTML;
-            if (window.__initTimetableLayers) window.__initTimetableLayers();
-            if (updateUrl) history.pushState(null, '', url);
-            container.scrollIntoView({ behavior: 'smooth', block: 'start' });
-        }
-    } catch (err) {
-        console.error('[AJAX Grille Error]', err);
-        if (window.showToast) window.showToast(err.message || 'Erreur de chargement', 'error');
-    } finally {
-        container.style.opacity = '1';
-        container.style.pointerEvents = 'auto';
-    }
-}
-
-    }
-});
-
-// Keep dblclick for those who release fast, just in case
-document.addEventListener('dblclick', function(e) {
-    e.preventDefault();
-});
-
-/**
- * Edit Modal Logic
- */
-window.showEditModal = async function(id) {
-    try {
-        const data = await window.fetchAjax(`/admin/seances/${id}`);
-        
-        // Populate fields
-        document.getElementById('edit_id').value = data.id;
-        document.getElementById('edit_groupe').value = data.groupe_id;
-        document.getElementById('edit_formateur').value = data.formateur_id;
-        document.getElementById('edit_salle').value = data.salle_id;
-        
-        // Trigger matiere load
-        const ev = new Event('change');
-        document.getElementById('edit_groupe').dispatchEvent(ev);
-        
-        // Set matiere after a small delay (to let the fetch finish)
-        setTimeout(() => {
-            document.getElementById('edit_matiere').value = data.matiere;
-        }, 300);
-
-        // Set type
-        const typeId = `edit_type_${data.type_seance.toLowerCase()}`;
-        const typeEl = document.getElementById(typeId);
-        if (typeEl) typeEl.checked = true;
-
-        const modalEl = document.getElementById('editSeanceModal');
-        const modal = bootstrap.Modal.getOrCreateInstance(modalEl);
-        modal.show();
-        
-        // Ensure cleanup after close
-        modalEl.addEventListener('hidden.bs.modal', function () {
-            // Remove any potential stuck backdrops
-            const backdrops = document.querySelectorAll('.modal-backdrop');
-            backdrops.forEach(b => b.remove());
+        // Cleanup Modal Listener
+        document.getElementById('editSeanceModal')?.addEventListener('hidden.bs.modal', function () {
+            document.querySelectorAll('.modal-backdrop').forEach(b => b.remove());
             document.body.classList.remove('modal-open');
             document.body.style.overflow = '';
-            document.body.style.paddingRight = '';
-            
-            // Also ensure our focus overlay is closed just in case
-            const overlay = document.querySelector('.drag-focus-overlay');
-            if (overlay) overlay.classList.remove('active');
-        }, { once: true });
-    } catch (err) {
-        window.showToast('Erreur lors du chargement des détails.', 'error');
-    }
-};
-
-// Edit Modal Type Loaders (Group -> Matiere)
-const editGroupeSelect = document.getElementById('edit_groupe');
-const editMatiereSelect = document.getElementById('edit_matiere');
-if (editGroupeSelect) {
-    editGroupeSelect.addEventListener('change', function() {
-        const selected = this.options[this.selectedIndex];
-        const filiereId = selected ? selected.dataset.filiere : null;
-        if (filiereId) {
-            fetch(`/modules?filiere_id=${filiereId}`, { headers: { 'Accept': 'application/json' } })
-                .then(r => r.json())
-                .then(modules => {
-                    editMatiereSelect.innerHTML = '<option value="">— Sélectionner un module —</option>';
-                    modules.forEach(m => {
-                        const opt = document.createElement('option');
-                        opt.value = m.nom;
-                        opt.textContent = m.code ? `${m.code} — ${m.nom}` : m.nom;
-                        editMatiereSelect.appendChild(opt);
-                    });
-                });
-        }
-    });
-}
-
-// Edit Form Submit
-const editSubmitBtn = document.getElementById('editSubmitBtn');
-const editForm = document.getElementById('editSeanceForm');
-if (editSubmitBtn && editForm) {
-    editSubmitBtn.addEventListener('click', async function(e) {
-        e.preventDefault();
-        const id = document.getElementById('edit_id').value;
-        const formData = new FormData(editForm);
-        const payload = Object.fromEntries(formData.entries());
-        
-        editSubmitBtn.disabled = true;
-        editSubmitBtn.innerHTML = '<span class="spinner-border spinner-border-sm"></span>';
-
-        try {
-            const data = await window.fetchAjax(`/admin/seances/${id}`, {
-                method: 'PUT',
-                body: JSON.stringify(payload)
-            });
-
-            if (data.success) {
-                window.showToast('Séance mise à jour !');
-                const modal = bootstrap.Modal.getInstance(document.getElementById('editSeanceModal'));
-                if (modal) modal.hide();
-                window.updateGrille(window.location.href, false);
-            }
-        } catch (err) {
-            console.error(err);
-            window.showToast(err.message || 'Erreur lors de la mise à jour.', 'error');
-        } finally {
-            editSubmitBtn.disabled = false;
-            editSubmitBtn.innerHTML = 'ENREGISTRER';
-        }
-    });
-}
-
-// Edit Delete Action
-const editDeleteBtn = document.getElementById('editDeleteBtn');
-if (editDeleteBtn) {
-    editDeleteBtn.addEventListener('click', async function() {
-        if (!confirm('Supprimer cette séance ?')) return;
-        const id = document.getElementById('edit_id').value;
-        
-        try {
-            const data = await window.fetchAjax(`/admin/seances/${id}`, { method: 'DELETE' });
-            if (data.success) {
-                window.showToast('Séance supprimée.');
-                const modal = bootstrap.Modal.getInstance(document.getElementById('editSeanceModal'));
-                if (modal) modal.hide();
-                window.updateGrille(window.location.href, false);
-            }
-        } catch (err) {
-            window.showToast('Erreur lors de la suppression.', 'error');
-        }
-    });
-}
-
-// Handle Back/Forward buttons
-window.addEventListener('popstate', function() {
-    updateGrille(window.location.href, false);
-});
-
-// Expose updateGrille globally
-window.updateGrille = updateGrille;
-
-async function handleMove(id, date, creneau, element, fromSlot) {
-    try {
-        const data = await window.fetchAjax(`/admin/seances/${id}/move`, {
-            method: 'PATCH',
-            body: JSON.stringify({ date, creneau: parseInt(creneau) })
         });
 
-        if (data.success) {
-            window.showToast(data.message || 'Séance déplacée.');
-            const destEmpty = element.closest('.td-slot')?.querySelector('.empty-cell');
-            if (destEmpty) destEmpty.remove();
-            
-            // If fromSlot is now empty, add the empty-cell back
-            if (!fromSlot.querySelector('.draggable-card')) {
-                const em = document.createElement('div');
-                em.className = 'empty-cell';
-                em.innerHTML = '<div class="empty-cell-icon"><i class="bi bi-plus-lg"></i></div><div class="empty-cell-text">Libre</div>';
-                em.onclick = () => window.showQuickAddModal(fromSlot.dataset.date, fromSlot.dataset.creneau);
-                fromSlot.appendChild(em);
-            }
-        }
+        // Layer Init
+        window.__initTimetableLayers = initSortable;
+        initSortable();
+
+        window.addEventListener('popstate', () => window.updateGrille(window.location.href, false));
+
     } catch (err) {
-        window.showToast(err.message || 'Conflit détecté.', 'error');
-        fromSlot.appendChild(element);
+        console.error('[Timetable Script Failure]', err);
     }
-}
+});
 
-function showConflictModal(id, jour, creneau, element, fromSlot, errors) {
-    const modalEl = document.getElementById('conflictModal');
-    const list    = document.getElementById('conflictList');
-    if (!modalEl || !list) return;
-    
-    list.innerHTML = (errors || []).map(e => `<li class="mb-2"><i class="bi bi-exclamation-triangle-fill me-2"></i>${e}</li>`).join('');
-    const modal = new bootstrap.Modal(modalEl);
-    modal.show();
-
-    // Only cancel option remains
-    document.getElementById('cancelConflictBtn').onclick = () => {
-        if (modal) modal.hide();
-        fromSlot.appendChild(element);
-    };
-}
 </script>
 @endpush
 @endif

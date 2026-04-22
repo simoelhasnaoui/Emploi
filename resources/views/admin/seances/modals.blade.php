@@ -80,7 +80,7 @@
     <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content" style="border-radius: 12px; border: none; overflow: visible; box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25);">
             <div class="modal-header d-flex align-items-center justify-content-between px-4 py-3" 
-                 style="background: #0f172a; border-top-left-radius: 12px; border-top-right-radius: 12px;">
+                 style="background: linear-gradient(135deg, #349fba 0%, #1e5e6e 100%); border-top-left-radius: 12px; border-top-right-radius: 12px; border-bottom: 2px solid rgba(255, 255, 255, 0.1);">
                 <h5 class="modal-title text-white fw-700 m-0" style="font-family: 'Clash Display', sans-serif; letter-spacing: 0.5px;">
                     <i class="bi bi-pencil-square me-2" style="opacity: 0.85;"></i>MODIFIER LA SÉANCE
                 </h5>
@@ -169,6 +169,27 @@
                 </ul>
                 <div class="d-flex mt-4">
                     <button type="button" id="cancelConflictBtn" class="btn btn-danger w-100 py-2 fw-600 shadow-sm" data-bs-dismiss="modal">COMPRIS</button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Generic Swiss Confirmation Modal -->
+<div class="modal fade" id="confirmSwissModal" tabindex="-1" aria-hidden="true" style="z-index: 1070;">
+    <div class="modal-dialog modal-sm modal-dialog-centered">
+        <div class="modal-content border-0 shadow-lg" style="border-radius: 16px; overflow: hidden;">
+            <div class="modal-body p-4 text-center">
+                <div class="mb-3">
+                    <div class="d-inline-flex align-items-center justify-content-center bg-danger bg-opacity-10 text-danger rounded-circle mb-2" style="width: 64px; height: 64px;">
+                        <i class="bi bi-trash3-fill" style="font-size: 1.8rem;"></i>
+                    </div>
+                </div>
+                <h5 class="fw-700 mb-2" id="confirmSwissTitle" style="font-family: 'Clash Display', sans-serif; letter-spacing: 0.5px;">SUPPRESSION</h5>
+                <p class="text-muted small mb-4" id="confirmSwissMessage">Cette action est irréversible. Voulez-vous continuer ?</p>
+                <div class="d-flex gap-2">
+                    <button type="button" class="btn btn-light flex-fill py-2 fw-600 text-muted" data-bs-dismiss="modal" style="border-radius: 8px;">ANNULER</button>
+                    <button type="button" id="confirmSwissBtn" class="btn btn-danger flex-fill py-2 fw-600 shadow-sm" style="border-radius: 8px;">SUPPRIMER</button>
                 </div>
             </div>
         </div>
