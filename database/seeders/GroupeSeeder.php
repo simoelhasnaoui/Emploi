@@ -12,25 +12,25 @@ class GroupeSeeder extends Seeder
     {
         $groupes = [
             // 1ère année
-            ['code' => 'DEV101', 'filiere_code' => 'DEV1', 'annee' => '1'],
-            ['code' => 'DEV102', 'filiere_code' => 'DEV1', 'annee' => '1'],
-            ['code' => 'DEV103', 'filiere_code' => 'DEV1', 'annee' => '1'],
-            ['code' => 'DEV104', 'filiere_code' => 'DEV1', 'annee' => '1'],
-            ['code' => 'DEV105', 'filiere_code' => 'DEV1', 'annee' => '1'],
-            ['code' => 'DEV106', 'filiere_code' => 'DEV1', 'annee' => '1'],
+            ['code' => 'DEV101', 'filiere_code' => 'DEV', 'annee' => '1'],
+            ['code' => 'DEV102', 'filiere_code' => 'DEV', 'annee' => '1'],
+            ['code' => 'DEV103', 'filiere_code' => 'DEV', 'annee' => '1'],
+            ['code' => 'DEV104', 'filiere_code' => 'DEV', 'annee' => '1'],
+            ['code' => 'DEV105', 'filiere_code' => 'DEV', 'annee' => '1'],
+            ['code' => 'DEV106', 'filiere_code' => 'DEV', 'annee' => '1'],
             
-            ['code' => 'DES101', 'filiere_code' => 'DES1', 'annee' => '1'],
-            ['code' => 'DES102', 'filiere_code' => 'DES1', 'annee' => '1'],
-            ['code' => 'DES103', 'filiere_code' => 'DES1', 'annee' => '1'],
-            ['code' => 'DES104', 'filiere_code' => 'DES1', 'annee' => '1'],
+            ['code' => 'DES101', 'filiere_code' => 'DES', 'annee' => '1'],
+            ['code' => 'DES102', 'filiere_code' => 'DES', 'annee' => '1'],
+            ['code' => 'DES103', 'filiere_code' => 'DES', 'annee' => '1'],
+            ['code' => 'DES104', 'filiere_code' => 'DES', 'annee' => '1'],
             
-            ['code' => 'AI101', 'filiere_code' => 'AI1', 'annee' => '1'],
-            ['code' => 'AI102', 'filiere_code' => 'AI1', 'annee' => '1'],
+            ['code' => 'AI101', 'filiere_code' => 'AI', 'annee' => '1'],
+            ['code' => 'AI102', 'filiere_code' => 'AI', 'annee' => '1'],
             
-            ['code' => 'ID101', 'filiere_code' => 'ID1', 'annee' => '1'],
-            ['code' => 'ID102', 'filiere_code' => 'ID1', 'annee' => '1'],
-            ['code' => 'ID103', 'filiere_code' => 'ID1', 'annee' => '1'],
-            ['code' => 'ID104', 'filiere_code' => 'ID1', 'annee' => '1'],
+            ['code' => 'ID101', 'filiere_code' => 'ID', 'annee' => '1'],
+            ['code' => 'ID102', 'filiere_code' => 'ID', 'annee' => '1'],
+            ['code' => 'ID103', 'filiere_code' => 'ID', 'annee' => '1'],
+            ['code' => 'ID104', 'filiere_code' => 'ID', 'annee' => '1'],
 
             // 2ème année spécialisations
             ['code' => 'DESOUX201', 'filiere_code' => 'DESOUX',  'annee' => '2'],

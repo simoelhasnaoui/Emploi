@@ -99,6 +99,16 @@
                 transition: background 0.2s ease;
             }
 
+            /* Anchor for absolute « Libre » placeholder */
+            .weekly-grid tbody td.td-slot {
+                position: relative;
+            }
+
+            /* Libre fills the entire cell (edge to edge, full row height) */
+            .weekly-grid tbody td.td-slot:has(> .empty-cell) {
+                padding: 0 !important;
+            }
+
             .weekly-grid tbody tr:nth-child(even) td:not(.weekly-grid__creneau) {
                 background: rgba(248, 250, 252, 0.7);
             }
@@ -327,30 +337,33 @@
                 z-index: 1060;
             }
 
-            /* ── Empty Cells ── */
-
-            /* ── Empty Cells ── */
+            /* ── Empty Cells (Libre) ── */
             .weekly-grid .empty-cell {
+                position: absolute;
+                inset: 0;
                 display: flex;
+                flex-direction: column;
                 align-items: center;
                 justify-content: center;
+                gap: 0.35rem;
                 font-size: 1.1rem;
-                color: rgba(52, 159, 186, 0.15);
+                color: rgba(52, 159, 186, 0.2);
                 text-align: center;
-                min-height: 110px;
                 cursor: pointer;
-                transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+                transition: background 0.3s cubic-bezier(0.16, 1, 0.3, 1),
+                    border-color 0.3s cubic-bezier(0.16, 1, 0.3, 1),
+                    color 0.3s cubic-bezier(0.16, 1, 0.3, 1);
                 border-radius: 10px;
-                border: 1.5px dashed rgba(52, 159, 186, 0.10);
-                background: rgba(52, 159, 186, 0.01);
-                position: relative;
+                border: 1.5px dashed rgba(52, 159, 186, 0.12);
+                background: rgba(52, 159, 186, 0.02);
+                box-sizing: border-box;
+                min-height: 0;
             }
 
             .weekly-grid .empty-cell:hover {
                 color: var(--primary);
-                background: rgba(52, 159, 186, 0.04);
-                border-color: rgba(52, 159, 186, 0.25);
-                transform: scale(1.02);
+                background: rgba(52, 159, 186, 0.06);
+                border-color: rgba(52, 159, 186, 0.28);
             }
 
             .weekly-grid .empty-cell:hover i {

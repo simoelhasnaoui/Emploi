@@ -33,7 +33,7 @@
                 <div class="field-group">
                     <label class="form-label">Code d'Identification <span class="text-danger">*</span></label>
                     <input type="text" name="code" class="form-control @error('code') is-invalid @enderror"
-                        value="{{ old('code') }}" placeholder="Ex: DEV1" required>
+                        value="{{ old('code') }}" placeholder="Ex: DEV" required>
                     @error('code')<div class="invalid-feedback" style="font-size: 10px; font-weight: 700;">{{ strtoupper($message) }}</div>@enderror
                 </div>
             </div>

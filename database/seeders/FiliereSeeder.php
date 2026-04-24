@@ -15,7 +15,7 @@ class FiliereSeeder extends Seeder
                 'nom' => 'Développement Digital',
                 'opt' => null,
                 'niveau' => '1',
-                'code' => 'DEV1',
+                'code' => 'DEV',
                 'modules' => [
                     'EGTS101' => 'Arabe',
                     'EGTS102' => 'Français',
@@ -38,7 +38,7 @@ class FiliereSeeder extends Seeder
                 'nom' => 'Digital Design',
                 'opt' => null,
                 'niveau' => '1',
-                'code' => 'DES1',
+                'code' => 'DES',
                 'modules' => [
                     'EGTS101' => 'Arabe',
                     'EGTS102' => 'Français',
@@ -61,7 +61,7 @@ class FiliereSeeder extends Seeder
                 'nom' => 'Infrastructure Digitale',
                 'opt' => null,
                 'niveau' => '1',
-                'code' => 'ID1',
+                'code' => 'ID',
                 'modules' => [
                     'EGTS101' => 'Arabe',
                     'EGTS102' => 'Français',
@@ -84,7 +84,7 @@ class FiliereSeeder extends Seeder
                 'nom' => 'Intelligence Artificielle',
                 'opt' => null,
                 'niveau' => '1',
-                'code' => 'AI1',
+                'code' => 'AI',
                 'modules' => [
                     'EGTS101' => 'Arabe',
                     'EGTS102' => 'Français',

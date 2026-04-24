@@ -108,6 +108,26 @@
         }
         .btn-primary:hover { background: var(--primary-dark); transform: translateY(-2px); box-shadow: 0 10px 20px rgba(52, 159, 186, 0.2); }
 
+        .login-back-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.5rem;
+            color: var(--primary);
+            font-weight: 700;
+            font-size: 12px;
+            letter-spacing: 0.12em;
+            text-transform: uppercase;
+            text-decoration: none;
+            border: 1px solid rgba(52, 159, 186, 0.35);
+            padding: 0.65rem 1rem;
+            transition: background 0.2s ease, border-color 0.2s ease, opacity 0.2s;
+        }
+        .login-back-btn:hover {
+            background: rgba(52, 159, 186, 0.06);
+            border-color: var(--primary);
+            text-decoration: none;
+            opacity: 1;
+        }
         .text-muted { font-size: 12px; letter-spacing: 0.05em; color: #64748b !important; }
         a { color: var(--primary); text-decoration: none; font-weight: 700; transition: opacity 0.2s; }
         a:hover { opacity: 0.8; text-decoration: underline; }
@@ -303,7 +323,7 @@
     
     <div class="login-card text-center">
         <div class="brand-name">Digital & IA.</div>
-        
+
         {{ $slot }}
     </div>
 </body>

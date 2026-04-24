@@ -44,5 +44,12 @@
                 Se connecter
             </button>
         </div>
+
+        <div class="mt-4">
+            <a href="{{ route('home') }}" class="login-back-btn w-100 d-inline-flex justify-content-center align-items-center">
+                <span aria-hidden="true">←</span>
+                Retour à l’accueil
+            </a>
+        </div>
     </form>
 </x-guest-layout>

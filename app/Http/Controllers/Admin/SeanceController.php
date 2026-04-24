@@ -95,26 +95,10 @@ class SeanceController extends Controller
             'type_seance' => 'required|in:Cours,TP,TD',
         ]);
 
-        // Derive 'jour' from date for backward compatibility in grouping
-        $carbonDate = Carbon::parse($request->date);
-        $joursFr = [
-            'Monday' => 'Lundi', 'Tuesday' => 'Mardi', 'Wednesday' => 'Mercredi',
-            'Thursday' => 'Jeudi', 'Friday' => 'Vendredi', 'Saturday' => 'Samedi'
-        ];
-        $jourName = $joursFr[$carbonDate->englishDayOfWeek] ?? 'Lundi';
-
-        // Add jour to data
-        $seanceData = $request->all();
-        $seanceData['jour'] = $jourName;
+        $jourName = $this->jourLibellePourDate($request->date);
 
         // Contrôle de conflits
-        $conflits = $this->detecterConflits(
-            $request->groupe_id,
-            $request->formateur_id,
-            $request->salle_id,
-            $request->date,
-            $request->creneau
-        );
+        $conflits = $this->detecterConflits($request->date, (int) $request->creneau);
 
         if (!empty($conflits)) {
             if ($request->ajax() || $request->wantsJson()) {
@@ -123,7 +107,10 @@ class SeanceController extends Controller
             return back()->withInput()->withErrors(['conflit' => $conflits]);
         }
 
-        $seance = Seance::create($request->all());
+        $seance = Seance::create(array_merge(
+            $validated,
+            ['jour' => $jourName]
+        ));
 
         if ($request->ajax() || $request->wantsJson()) {
             return response()->json([
@@ -143,22 +130,9 @@ class SeanceController extends Controller
             'creneau' => 'required|integer|between:1,4',
         ]);
 
-        // Derive 'jour' for consistency
-        $carbonDate = Carbon::parse($request->date);
-        $joursFr = [
-            'Monday' => 'Lundi', 'Tuesday' => 'Mardi', 'Wednesday' => 'Mercredi',
-            'Thursday' => 'Jeudi', 'Friday' => 'Vendredi', 'Saturday' => 'Samedi'
-        ];
-        $jourName = $joursFr[$carbonDate->englishDayOfWeek] ?? 'Lundi';
+        $jourName = $this->jourLibellePourDate($request->date);
 
-        $conflits = $this->detecterConflits(
-            $seance->groupe_id,
-            $seance->formateur_id,
-            $seance->salle_id,
-            $request->date,
-            $request->creneau,
-            $seance->id
-        );
+        $conflits = $this->detecterConflits($request->date, (int) $request->creneau, $seance->id);
 
         if (!empty($conflits)) {
             return response()->json([
@@ -197,23 +171,24 @@ class SeanceController extends Controller
 
         // Support for AJAX or full form submission
         $date = $request->input('date', $seance->date);
+        $dateStr = Carbon::parse($date)->toDateString();
         $creneau = (int) $request->input('creneau', $seance->creneau);
 
         // Detect Conflicts
-        $conflits = $this->detecterConflits(
-            (int) $request->groupe_id,
-            (int) $request->formateur_id,
-            (int) $request->salle_id,
-            $date,
-            $creneau,
-            $seance->id
-        );
+        $conflits = $this->detecterConflits($dateStr, $creneau, $seance->id);
 
         if (!empty($conflits)) {
             return response()->json(['success' => false, 'errors' => $conflits], 422);
         }
 
-        $seance->update($request->all());
+        $seance->update(array_merge(
+            $request->only(['groupe_id', 'formateur_id', 'salle_id', 'matiere', 'type_seance']),
+            [
+                'date' => $dateStr,
+                'creneau' => $creneau,
+                'jour' => $this->jourLibellePourDate($dateStr),
+            ]
+        ));
 
         if ($request->ajax()) {
             return response()->json([
@@ -293,30 +268,32 @@ class SeanceController extends Controller
         return $pdf->download($filename);
     }
 
-    private function detecterConflits(int $groupeId, int $formateurId, int $salleId, string $date, int $creneau, int $exceptId = null): array
+    /**
+     * Une case du planning = une séance : même date calendaire et même créneau (C1–C4).
+     */
+    private function detecterConflits(string $date, int $creneau, ?int $exceptId = null): array
     {
-        $erreurs = [];
+        $querySlot = Seance::where('date', $date)->where('creneau', $creneau);
 
-        $queryGroupe = Seance::where('groupe_id', $groupeId)->where('date', $date)->where('creneau', $creneau);
-        $queryFormateur = Seance::where('formateur_id', $formateurId)->where('date', $date)->where('creneau', $creneau);
-        $querySalle = Seance::where('salle_id', $salleId)->where('date', $date)->where('creneau', $creneau);
-
-        if ($exceptId) {
-            $queryGroupe->where('id', '!=', $exceptId);
-            $queryFormateur->where('id', '!=', $exceptId);
-            $querySalle->where('id', '!=', $exceptId);
+        if ($exceptId !== null) {
+            $querySlot->where('id', '!=', $exceptId);
         }
 
-        if ($queryGroupe->exists()) {
-            $erreurs[] = "⚠ Ce groupe a déjà une séance planifiée à ce créneau.";
-        }
-        if ($queryFormateur->exists()) {
-            $erreurs[] = "⚠ Ce formateur a déjà une séance planifiée à ce créneau.";
-        }
-        if ($querySalle->exists()) {
-            $erreurs[] = "⚠ Cette salle est déjà occupée à ce créneau.";
+        if ($querySlot->exists()) {
+            return ['⚠ Ce créneau est déjà occupé : une seule séance par case (date et créneau).'];
         }
 
-        return $erreurs;
+        return [];
+    }
+
+    private function jourLibellePourDate(string $date): string
+    {
+        $carbonDate = Carbon::parse($date);
+        $joursFr = [
+            'Monday' => 'Lundi', 'Tuesday' => 'Mardi', 'Wednesday' => 'Mercredi',
+            'Thursday' => 'Jeudi', 'Friday' => 'Vendredi', 'Saturday' => 'Samedi',
+        ];
+
+        return $joursFr[$carbonDate->englishDayOfWeek] ?? 'Lundi';
     }
 }

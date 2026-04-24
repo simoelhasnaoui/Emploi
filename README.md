@@ -1,59 +1,121 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# Application de gestion des emplois du temps
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+Application web **Laravel** pour le **Pôle Digital & Intelligence Artificielle** : planification des séances, gestion des filières, groupes, formateurs et salles, consultation par rôle (administrateur, formateur, stagiaire / public) et export PDF.
 
-## About Laravel
+**Stack :** Laravel 12 · PHP 8.2 · MySQL (recommandé) ou SQLite (développement rapide) · Blade · Vite · DomPDF
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+---
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+## Contenu du dépôt Git
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+Le dépôt contient notamment :
 
-## Learning Laravel
+| Élément | Emplacement |
+|--------|-------------|
+| **Migrations** | `database/migrations/` |
+| **Seeders** | `database/seeders/` |
+| **Configuration** | `config/`, `.env.example`, `vite.config.js`, `tailwind.config.js`, `phpunit.xml` |
+| **Code applicatif** | `app/`, `routes/`, `resources/` |
+| **Assets publics** | `public/` |
 
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework. You can also check out [Laravel Learn](https://laravel.com/learn), where you will be guided through building a modern Laravel application.
+> Ne pas versionner le fichier **`.env`** (secrets et environnement local). Copier **`.env.example`** vers **`.env`** après clonage.
 
-If you don't feel like reading, [Laracasts](https://laracasts.com) can help. Laracasts contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
+---
 
-## Laravel Sponsors
 
-We would like to extend our thanks to the following sponsors for funding Laravel development. If you are interested in becoming a sponsor, please visit the [Laravel Partners program](https://partners.laravel.com).
+## 1. Étapes d’installation
 
-### Premium Partners
+1. **Cloner** le dépôt GitHub sur votre machine :
+   ```bash
+   git clone https://github.com/VOTRE_COMPTE/Emploi.git
+   cd Emploi
+   ```
 
-- **[Vehikl](https://vehikl.com)**
-- **[Tighten Co.](https://tighten.co)**
-- **[Kirschbaum Development Group](https://kirschbaumdevelopment.com)**
-- **[64 Robots](https://64robots.com)**
-- **[Curotec](https://www.curotec.com/services/technologies/laravel)**
-- **[DevSquad](https://devsquad.com/hire-laravel-developers)**
-- **[Redberry](https://redberry.international/laravel-development)**
-- **[Active Logic](https://activelogic.com)**
+2. **Installer les dépendances PHP** :
+   ```bash
+   composer install
+   ```
 
-## Contributing
+3. **Créer l’environnement** : copier le fichier d’exemple et générer la clé d’application :
+   ```bash
+   copy .env.example .env
+   php artisan key:generate
+   ```
+   Sous Linux / macOS : `cp .env.example .env`
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+4. **Configurer la base de données** dans `.env` :
+   - **MySQL (recommandé, conforme au cahier des charges)** : renseigner `DB_CONNECTION=mysql`, `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD`, puis créer la base vide dans MySQL.
+   - **SQLite (rapide)** : laisser `DB_CONNECTION=sqlite`, créer un fichier vide `database/database.sqlite` (PowerShell : `New-Item database\database.sqlite -ItemType File`), puis exécuter les migrations (étape 5).
 
-## Code of Conduct
+5. **Lancer les migrations et les seeders** (schéma + données de test) :
+   ```bash
+   php artisan migrate --seed
+   ```
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+6. **Lier le stockage public** (avatars / fichiers publics si utilisés) :
+   ```bash
+   php artisan storage:link
+   ```
 
-## Security Vulnerabilities
+7. **Installer les dépendances front et compiler les assets** :
+   ```bash
+   npm install
+   npm run build
+   ```
+   En développement, vous pouvez utiliser à la place :
+   ```bash
+   npm run dev
+   ```
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+8. **Démarrer le serveur de développement** :
+   ```bash
+   php artisan serve
+   ```
+   Ouvrir [http://127.0.0.1:8000](http://127.0.0.1:8000) dans le navigateur.
 
-## License
+---
 
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+## 2. Commandes utiles (récapitulatif)
+
+| Commande | Rôle |
+|----------|------|
+| `composer install` | Installe les paquets PHP |
+| `php artisan migrate` | Applique les migrations |
+| `php artisan migrate --seed` | Migrations + remplissage via seeders |
+| `php artisan migrate:fresh --seed` | **Réinitialise** toute la base puis seed (données de test perdues) |
+| `php artisan storage:link` | Lien symbolique `public/storage` → `storage/app/public` |
+| `npm install` | Dépendances JavaScript |
+| `npm run build` | Build production des assets Vite |
+| `npm run dev` | Serveur Vite + rechargement à chaud |
+| `php artisan serve` | Serveur HTTP local |
+
+
+---
+
+## 3. Accès aux comptes de test
+
+Tous les mots de passe générés par les seeders sont identiques pour simplifier les tests locaux :
+
+| Rôle | E-mail | Mot de passe | Remarque |
+|------|--------|--------------|----------|
+| **Administrateur** | `admin@dia.ma` | `password` | Accès complet : CRUD, planification, export PDF |
+| **Formateur** | `a.barra.ma` | `password` | Exemple (Ayoub Barra) |
+| **Stagiaire** (optionnel) | `imane.f@etud.dia.ma` | `password` | Consultation selon les règles de l’application |
+
+**Connexion :** page `/login` (ou lien « Connexion » sur la page d’accueil publique).
+
+> **Sécurité :** en production, changez tous les mots de passe, désactivez `APP_DEBUG`, et ne réutilisez pas ces comptes tels quels.
+
+---
+
+## Rôles fonctionnels (rappel)
+
+- **Administrateur** : filières, groupes, formateurs, salles, séances, filtres planning, export.
+- **Formateur** : consultation de son emploi du temps, filtres filière/groupe, profil — pas de modification des séances ni des référentiels.
+- **Stagiaire / public** : consultation de l’emploi du temps par filière et groupe (page d’accueil publique).
+
+---
+
+## Licence
+
+Projet pédagogique — cadre défini par l’établissement. Le framework **Laravel** reste soumis à sa [licence MIT](https://opensource.org/licenses/MIT).
